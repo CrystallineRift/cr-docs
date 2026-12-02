@@ -2727,6 +2727,8 @@
         "Assets/CR/Game/World/Logic/RoamWalker*.cs",
         "Assets/CR/Game/World/Roaming/*.cs",
         "Assets/CR/Game/World/Logic/GroundPick.cs",
+        "Assets/CR/Game/World/Logic/Notice*.cs",
+        "Assets/CR/Game/World/Logic/RoamingContactGate.cs",
         "Assets/CR/Tests/Editor/WildCreature*Tests.cs",
         "Assets/CR/Game/World/**/RoamingSpawnersFlag*.cs",
         "Assets/CR/Game/World/**/IRoamingSpawnersFlag.cs",

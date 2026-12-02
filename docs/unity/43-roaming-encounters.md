@@ -94,6 +94,23 @@ When something solid is overhead, the spot is also checked at body height (a 0.3
 
 Why this exists (2026-12): the landmark tree by Philroe's farm (`TreeSpot_item_heavy_pinecone@tree-spot-farm-01`, Tree_Large_01 at 1.7x) stands in the Runaway Cargo zone with a trunk collider 9.8 m wide and 15 m tall. The old rule took the topmost hit, so a Mudcalf crossing that footprint was stood on top of the tree, 12 to 15 m up and hidden in the canopy, where the player's touch cannot reach it. From up there most ground waypoints failed the slope check, so it stayed for a minute at a time. Tests: `GroundPickTests`, `RoamWalkerTests` (obstacle cases), `WildCreatureGroundTests` (real colliders shaped like that tree).
 
+### Notice (opt-in per zone)
+
+By default a roaming creature only wanders: it does not react to the player, and the battle starts when the two touch. A zone can opt in to creatures that **notice** the player with `SpawnerWorldBehaviour.noticeRadius` (metres, default 0 = off). Only the Runaway Cargo zone (`story-runaway-farm`, 6 m) has it: Philroe's spooked Mudcalves run at a player who comes close.
+
+| Rule (`NoticeRule`, pure, unit-tested) | Value |
+|---|---|
+| Charge when the player is within | `noticeRadius` |
+| Give up when the player is past | twice `noticeRadius` |
+| Run speed | 3.5 m/s (wander is 1.2, the wagon gaterbear's charge 4.5) |
+| Quiet time after any battle | 6 s (`RoamingContactGate.Settled`) |
+
+A creature charges only while a touch would count: no contact under way, the zone's gate open, the team not all fainted, encounters not held (`EncounterSuppression`, e.g. a conversation or cutscene), the zone not quest-hidden. If any of those stops being true mid-charge, it gives up and wanders on from where it stands (`RoamWalker.ResumeAt`). The charge stays on the creature's own ground: inside its wander area and never through an obstacle; at the edge it stops and watches.
+
+This is presentation only. The charge just brings the creature to the player. The battle is still the touch, sent as the same intent, and the authority resolves it.
+
+Keep it rare. `RoamingNoticeSceneTests` reads every scene under `Assets/CR/Scenes` and fails if any zone other than `story-runaway-farm` has a notice radius, or if the serialized default is not 0 (a default once stamped a quest key into 160 zones). To opt another zone in, set the field on that zone and add it to that test. `StorySceneBuilder.RunawayNoticeRadius` sets the farm zone's value when the descent is rebuilt.
+
 ### Contact
 
 A child trigger sphere of 1.2 m, tag Player. On contact the model freezes facing the player, then `BattleCoordinator.StartWildBattleAsync(WildBattleRequest + Bucket + Slot)` runs. No 2 to 5 s delay. After any battle there is a 3 s grace that ignores contacts. A server 409 or 422 despawns that model and re-asks. One Feel moment, `feel/wild-contact`, goes through the existing bridge. No new UI and no new settings.
@@ -111,7 +128,7 @@ Same boundary, same code: the router calls the cr-api domain services against th
 
 ## Known limits (v1)
 
-Obstacles are found by probing, not by a swept shape: a prop thinner than the probe spacing (about 1 m) can still be clipped at ground level, and a non-convex mesh collider is only detected at its surface. Out of scope: per-spawner modes, creatures that notice, chase or flee, shared populations, nameplates, and the creature surviving a flee.
+Obstacles are found by probing, not by a swept shape: a prop thinner than the probe spacing (about 1 m) can still be clipped at ground level, and a non-convex mesh collider is only detected at its surface. Out of scope: per-spawner modes, creatures that flee (noticing is opt-in per zone, above), shared populations, nameplates, and the creature surviving a flee.
 
 ## Studio: System Game Config
 
