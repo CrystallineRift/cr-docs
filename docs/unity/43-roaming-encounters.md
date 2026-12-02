@@ -76,7 +76,8 @@ The `cr-battle-start` limiter and Idempotency-Key are unchanged.
 | `RoamingSpawnerBehaviour` | Asks for the population when the player enters an awareness sphere of `roamRadius + 20 m` (`RoamingAwarenessRelay` child trigger); re-asks at `bucketEndsAtUtc` while inside; one request in flight per spawner; 60 s debounce (`RoamingAsks`, same shape as `MerchantStockAsks`). Spawns one `WildCreatureBehaviour` per slot at a seeded point in the roam disk, snapped to terrain. The disk is the encounter zone's new `roamRadius` (default 15 m), separate from the spawn radius |
 | `ISpawnerPopulationClient` | Online: the `POST` above. Offline: the same domain service on local SQLite, through the router pattern of `OnlineOfflineBattleEncounterDomainService` |
 | `WildCreatureBehaviour` | Thin MonoBehaviour (Assembly-CSharp): the model, its trigger, its animator |
-| `RoamWalker` | Pure logic in `CR.Game.World.Logic`, unit-tested: seeded waypoints inside the disk, pause 2 to 6 s, walk 1.2 m/s, turn toward the target, Y by downward raycast (the `EscortWalker` pattern), slopes over 35 degrees rejected. No NavMesh, no Malbers AI |
+| `RoamWalker` | Pure logic in `CR.Game.World.Logic`, unit-tested: seeded waypoints inside the disk, pause 2 to 6 s, walk 1.2 m/s, turn toward the target, slopes over 35 degrees rejected, and a waypoint is rejected when the straight leg to it crosses a spot with no ground (probed about every metre, at most 16 probes). No NavMesh, no Malbers AI |
+| `GroundPick` | Pure logic, unit-tested: which surface under a point is the ground (see [Ground](#ground)) |
 | `CreatureWorldAnimatorBuilder` | Editor command. Generates `<key>_World.controller` (Idle, Walk, float `Speed`) from each Cute Series pack's `@Idle` and `@Walk Forward In Place` clips, and adds a `CreatureWorldAnimation` component (the controller reference) to each creature prefab. `BattleStager` is unchanged. The builder falls back to Move, Slither, Fly, Roll or Run Forward In Place when a pack has no Walk clip. The Gaterbear placeholder is a Wolf Pup variant and walks with the Wolf Pup clips |
 
 The model is loaded with `IGameAssetLoader.LoadAssetByKeyAsync<GameObject>("creatures/<species>")`, the same key `BattleStager` uses. `WildCreatureBehaviour` swaps the Animator controller at spawn.
@@ -84,6 +85,31 @@ The model is loaded with `IGameAssetLoader.LoadAssetByKeyAsync<GameObject>("crea
 ### Culling and cap
 
 Models live only while the spawner's cell is Active (the zone is enabled only while its cell is Active, so no streamer subscription is needed) **and** the player is within `roamRadius + 60 m`. Global cap of 12 models; the nearest spawners win. Population is re-asked on return and never cached across cells.
+
+### Ground
+
+A creature's height comes from a ray dropped from 30 m above its spawn height, which meets every solid collider on the way down: a tree's trunk collider, a roof, a rock, then the terrain. The ground is **the highest surface the creature can step onto from where it stands** (`GroundPick`, step 0.6 m), never the topmost thing under the ray. So a kerb is climbed, a creature on a bridge stays on it, and one walking under a canopy stays on the floor. If every surface is above it (a zone marker authored under the terrain) the lowest one is taken.
+
+When something solid is overhead, the spot is also checked at body height (a 0.3 m sphere 0.6 m up). Inside a solid collider (a trunk, a rock, a wall) there is **no ground**: `WildCreatureBehaviour` answers null, which `RoamWalker` already treats as not walkable. A waypoint there is rejected, and so is a leg that crosses one, so creatures walk round an obstacle. A creature that spawns inside one is let out by the first leg that ends on ground. Open ground costs one raycast per sample, as before.
+
+Why this exists (2026-12): the landmark tree by Philroe's farm (`TreeSpot_item_heavy_pinecone@tree-spot-farm-01`, Tree_Large_01 at 1.7x) stands in the Runaway Cargo zone with a trunk collider 9.8 m wide and 15 m tall. The old rule took the topmost hit, so a Mudcalf crossing that footprint was stood on top of the tree, 12 to 15 m up and hidden in the canopy, where the player's touch cannot reach it. From up there most ground waypoints failed the slope check, so it stayed for a minute at a time. Tests: `GroundPickTests`, `RoamWalkerTests` (obstacle cases), `WildCreatureGroundTests` (real colliders shaped like that tree).
+
+### Notice (opt-in per zone)
+
+By default a roaming creature only wanders: it does not react to the player, and the battle starts when the two touch. A zone can opt in to creatures that **notice** the player with `SpawnerWorldBehaviour.noticeRadius` (metres, default 0 = off). Only the Runaway Cargo zone (`story-runaway-farm`, 6 m) has it: Philroe's spooked Mudcalves run at a player who comes close.
+
+| Rule (`NoticeRule`, pure, unit-tested) | Value |
+|---|---|
+| Charge when the player is within | `noticeRadius` |
+| Give up when the player is past | twice `noticeRadius` |
+| Run speed | 3.5 m/s (wander is 1.2, the wagon gaterbear's charge 4.5) |
+| Quiet time after any battle | 6 s (`RoamingContactGate.Settled`) |
+
+A creature charges only while a touch would count: no contact under way, the zone's gate open, the team not all fainted, encounters not held (`EncounterSuppression`, e.g. a conversation or cutscene), the zone not quest-hidden. If any of those stops being true mid-charge, it gives up and wanders on from where it stands (`RoamWalker.ResumeAt`). The charge stays on the creature's own ground: inside its wander area and never through an obstacle; at the edge it stops and watches.
+
+This is presentation only. The charge just brings the creature to the player. The battle is still the touch, sent as the same intent, and the authority resolves it.
+
+Keep it rare. `RoamingNoticeSceneTests` reads every scene under `Assets/CR/Scenes` and fails if any zone other than `story-runaway-farm` has a notice radius, or if the serialized default is not 0 (a default once stamped a quest key into 160 zones). To opt another zone in, set the field on that zone and add it to that test. `StorySceneBuilder.RunawayNoticeRadius` sets the farm zone's value when the descent is rebuilt.
 
 ### Contact
 
@@ -98,11 +124,11 @@ Same boundary, same code: the router calls the cr-api domain services against th
 - Ask on arrival and at window rollover only: 1 SELECT, 30/min cap.
 - Battle start adds one PK insert. The flag rides the existing version-check.
 - Rows are at most the contacts per trainer per 2 days. Nothing is shared between players, so no herd effect.
-- Steam Deck: at most 12 Cute Series models, Animator `CullCompletely`, one raycast per 0.2 s each; worst case under 2 ms.
+- Steam Deck: at most 12 models, Animator `CullCompletely`, a ground raycast per step each (plus one overlap check only under something solid); picking a leg adds at most 16 probes per attempt, 8 attempts, once every few seconds per creature.
 
 ## Known limits (v1)
 
-Terrain-only wandering can walk into props (a SphereCast follow-up is noted). Out of scope: per-spawner modes, creatures that notice, chase or flee, shared populations, nameplates, and the creature surviving a flee.
+Obstacles are found by probing, not by a swept shape: a prop thinner than the probe spacing (about 1 m) can still be clipped at ground level, and a non-convex mesh collider is only detected at its surface. Out of scope: per-spawner modes, creatures that flee (noticing is opt-in per zone, above), shared populations, nameplates, and the creature surviving a flee.
 
 ## Studio: System Game Config
 
