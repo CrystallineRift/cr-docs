@@ -3186,7 +3186,7 @@
         "src/api/analyticsApi.ts"
       ]
     },
-    "description": "Gameplay analytics: what is recorded and who decides it, tables and retention, the IGameplayAnalytics seam, telemetry and admin routes, client stuck/error telemetry and its setting, the Studio page and heat map (in review)"
+    "description": "Gameplay analytics: what is recorded and who decides it, tables and retention, the IGameplayAnalytics seam, telemetry and admin routes, client stuck/error telemetry and its setting, the Studio page and heat map"
   },
   "unity/52-hidden-quests-and-claim-reveal": {
     "docPath": "docs/unity/52-hidden-quests-and-claim-reveal.md",
