@@ -1,6 +1,6 @@
 # Gameplay Analytics
 
-> Status: in review (cr-api, cr-api-unity, cr-admin-web branches `feature/analytics-v1`). Not deployed. Design: `CR/docs/specs/2026-12-05-analytics-design.md`.
+> Status: merged and deployed 2026-12-05 (cr-api #107, cr-api-unity #197, cr-admin-web #48); the client side ships in game build v0.2.27. Numbers start from that deploy. Design: `CR/docs/specs/2026-12-05-analytics-design.md`.
 
 What players do, recorded on our own server so we can answer: which quests get finished, how often each creature is captured, what each spawner produces, where players travel, where they get stuck, and what breaks. Online play only. An offline trainer records nothing and nothing from offline play is ever sent.
 
