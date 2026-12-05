@@ -3166,6 +3166,28 @@
     },
     "description": "Server-counted steps: positions to steps, the clamp and defaults, StepsWalked outcome, steps_walked_total, includeProgress on the location PUT, offline parity (in review)"
   },
+  "backend/32-analytics": {
+    "docPath": "docs/backend/32-analytics.md",
+    "repos": {
+      "cr-api": [
+        "Analytics/**/*.cs",
+        "Game/CR.Game.Model/Analytics/*.cs"
+      ],
+      "cr-data": [
+        "Assets/CR/Core/Telemetry/*.cs",
+        "Assets/CR/Core/Data/Logic/Telemetry/*.cs",
+        "Assets/CR/Core/DI/ClientTelemetryBindingsExtensions.cs",
+        "Assets/CR/UI/ShareGameplayDataView.cs"
+      ],
+      "cr-admin-web": [
+        "src/pages/system/AnalyticsPage.tsx",
+        "src/pages/system/analytics/*.tsx",
+        "src/lib/analytics/*.ts",
+        "src/api/analyticsApi.ts"
+      ]
+    },
+    "description": "Gameplay analytics: what is recorded and who decides it, tables and retention, the IGameplayAnalytics seam, telemetry and admin routes, client stuck/error telemetry and its setting, the Studio page and heat map (in review)"
+  },
   "unity/52-hidden-quests-and-claim-reveal": {
     "docPath": "docs/unity/52-hidden-quests-and-claim-reveal.md",
     "repos": {

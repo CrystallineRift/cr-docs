@@ -215,6 +215,11 @@
     "path": "backend/31-server-counted-steps"
   },
   {
+    "section": "Backend",
+    "title": "Gameplay Analytics",
+    "path": "backend/32-analytics"
+  },
+  {
     "section": "Introduction",
     "title": "Changelog",
     "path": "changelog"
