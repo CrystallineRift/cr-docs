@@ -25,13 +25,23 @@ The live read-out shows the Animator controller, the state (`A -> B` while blend
 
 `CreatureShowcase` (`Assets/CR/Game/Creatures/Debug/`, namespace `CR.Game.Creatures.Debugging`) holds the behaviour in public methods so tests drive it without the GUI. Decisions that do not need Unity are in `CR.Game.Creatures.Logic` (`Assets/CR/Game/Creatures/Logic/`): the picker order (`ShowcaseCatalogue`), evolution lines and rule levels (`ShowcaseEvolution`) and the beat table with the candidate order the presenter tries (`ShowcaseBeats`). The scene builder is `Assets/CR/Game/Creatures/Editor/CreatureShowcaseSceneBuilder.cs`.
 
-The picker lists the seven creatures with the real rigged models first (`ShowcaseCatalogue.FeaturedKeys`), then every `CreatureDefinition` alphabetically.
+The picker lists the eight featured creatures with rigged models first (`ShowcaseCatalogue.FeaturedKeys`), then every `CreatureDefinition` alphabetically, then the model-only prefabs (rigged models with no species yet; see Adding a creature).
 
 ## Adding a creature
 
 There is nothing to register. Author the `CreatureDefinition` (content key, `assetKey`, element, reaction profile, evolution rules) and the Addressables entry whose address equals `assetKey`, then run **Build Showcase Scene**. The builder reads the definitions and resolves each prefab through the Addressables groups at edit time, storing a direct reference. To put a new creature among the featured models at the top, add its content key to `ShowcaseCatalogue.FeaturedKeys`.
 
 A creature whose prefab cannot be resolved is listed as "(no prefab)" and cannot be selected.
+
+**Model-only creatures.** A rigged prefab with no `CreatureDefinition`, no Addressables entry and no server content is still listed. The builder (`CreatureShowcaseSceneBuilder.CollectEntries()`) finds every prefab in `Assets/CR/Prefabs/Creatures` that is a variant of an FBX in `Assets/CR/Prefabs` and whose `assetKey` (`creatures/<name>`) no definition claims. These are listed after all the defined creatures, alphabetically, with the content key `model_<name>` and the label "<Name> (model only)": underscores are read as spaces and each word is capitalised, so `kelpie` shows as "Kelpie (model only)" and `crystal_hercules` as "Crystal Hercules (model only)". They are not featured, have no reaction profile and no evolutions, and play the states of their own Animator controller. Studio sync never pushes them, because no definition exists.
+
+To add one:
+
+1. Put the model files in `Assets/CR/Prefabs`: `<key>.fbx`, `<key>_albedo.jpg` or `.png`, and `<key>.deform_truth.bytes` (all written by the `animating-quadrupeds` skill export).
+2. Build the prefab and controllers with `RiggedCreatureBuilder` (`cr_build_rigged_creature`, or the batch `-riggedKeys` entry point). See Content Pipeline, Rigged creature models: building the prefab and controllers.
+3. Run **Build Showcase Scene**. The new creature appears at the end of the picker.
+
+To make a model-only creature a real species later, author the `CreatureDefinition` and Addressables entry as above; it then moves up into the defined creatures. See Content Pipeline, Model-only creatures, for the fainted-height limit to carry over.
 
 ## Getting to the real evolution cutscene offline
 
@@ -54,6 +64,8 @@ Faint is held on screen until the next beat. In a real battle a fainted creature
 - **Frame sequences** at 24 fps: world idle, walk (1.2 m/s), run (4.5 m/s) and the battle Hit, Faint and Attack clips.
 - **`facts.json`**: skin-weight limits, importer settings, bind scales and each clip's bone scale range.
 
+Several renders happen inside one Editor frame, and a skinned mesh could keep the skin of an earlier pose, so the stills and frame sequences showed a creature standing still while the close-ups were right. `CreatureCapture` now sets `forceMatrixRecalculationPerRender` on the skinned meshes of the captured instances, so every render skins the current pose.
+
 Output goes to `<out>/<creature key>/` as `stills/`, `closeups/`, `frames/<sequence>/` and `facts.json`.
 
 **Running it.** Close the Editor on that project first, then:
@@ -62,7 +74,7 @@ Output goes to `<out>/<creature key>/` as `stills/`, `closeups/`, `frames/<seque
 Unity -batchmode -projectPath <project> -executeMethod CR.Game.Creatures.Editor.CreatureCapture.RunBatch -captureOut <dir> [-captureKeys mudcalf,zephlet] [-captureWhat stills,closeups,frames,facts] [-captureTile 1024]
 ```
 
-Do not pass `-nographics`: the cameras must render. `-captureOut` is required. `-captureKeys` is a comma-separated list of creature keys (`mudcalf` and `creature_mudcalf` both work); leave it out for the seven featured creatures. `-captureWhat` takes any of `stills`, `closeups`, `frames`, `facts` (or `all`, the default). `-captureTile` is the still size in pixels, 64 to 4096, default 1024. With the Editor open, the CLI command `cr_creature_capture` takes the same options as `out`, `keys`, `what` and `tile`; it refuses to run in Play mode.
+Do not pass `-nographics`: the cameras must render. `-captureOut` is required. `-captureKeys` is a comma-separated list of creature keys (`mudcalf` and `creature_mudcalf` both work); a model-only creature is named by its plain key (`kelpie`), and its output goes to `<out>/creature_kelpie/`; leave it out for the seven featured creatures. `-captureWhat` takes any of `stills`, `closeups`, `frames`, `facts` (or `all`, the default). `-captureTile` is the still size in pixels, 64 to 4096, default 1024. With the Editor open, the CLI command `cr_creature_capture` takes the same options as `out`, `keys`, `what` and `tile`; it refuses to run in Play mode.
 
 **Contact sheets and comparisons.** `ci/creature-capture-sheets.py` needs Python 3 with Pillow:
 
