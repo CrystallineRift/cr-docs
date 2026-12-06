@@ -1,5 +1,7 @@
 # Quest System
 
+> Status: quest on/off switches (per quest and per area) and the hatch building blocks (steps, walk-steps objective, take-item reward, hidden quests) are **merged 2026-11-21, server deployed, shipping in game build v0.2.24**. History: toggles cr-api #105, cr-api-unity #192, cr-admin-web #45; hatch cr-api #106, cr-api-unity #193, cr-admin-web #46. Migrations 21301, 21302 and 21401 to 21404 deploy with the server. See [Turning quests off](#turning-quests-off-per-quest-and-per-area) and the how-to [Test only the main story](?page=guides/06-test-only-main-story).
+
 Quests are the primary structured progression mechanism in Crystalline Rift. The system separates read-only template data (content) from mutable instance data (player state), evaluates gating requirements, tracks per-objective progress, and writes lifetime stats as a side-effect of every progress event.
 
 ## Why This Design?
@@ -137,8 +139,11 @@ is anywhere to return to.
 
 ## Quest categories and area key
 
-Every quest has a **category** and an optional **area key**. Both are metadata only: no gate, grant,
-requirement, reward or talent unlock reads them. Spec: `cr-api-unity/docs/superpowers/specs/2026-09-27-quest-categories-design.md`.
+Every quest has a **category** and an optional **area key**. Until the quest switches (see
+[Turning quests off](#turning-quests-off-per-quest-and-per-area)) both were metadata only. Now exactly one value has a gameplay
+effect: category `MainStory` marks a main story quest, which the per-area switch never blocks. Every other category value, and
+the area key as a label, still gate, grant, require, reward and unlock nothing. The area key is also the quest's *area* for the
+area switch. Spec: `cr-api-unity/docs/superpowers/specs/2026-09-27-quest-categories-design.md`.
 
 | Int | `QuestCategory` | Slug | Meaning |
 |---|---|---|---|
@@ -191,8 +196,155 @@ uses. A `VisitLocation` objective's target is likewise picked from `ContentPicke
 resolve; see [Location Discoveries](?page=backend/24-location-discoveries).
 
 **Supersedes checklist step 0b's `quest_kind`.** Main Story means "main", and every other category is a side quest, so
-there is no separate `quest_kind` column. `quest_line` / `line_step` shipped with M17004; see
+there is no separate `quest_kind` column. (A main act story line also counts as main story for the area switch; see below.) `quest_line` / `line_step` shipped with M17004; see
 [Studio concurrency and story lines](#studio-concurrency-and-story-lines).
+
+## Turning quests off (per quest and per area)
+
+> Status: merged 2026-11-21, server deployed, shipping in game build v0.2.24 (cr-api #105).
+
+Two switches let an operator take quests out of play without deleting anything. Both default to on, so no existing quest, save or behaviour changes until someone turns something off. The server enforces both. Offline play runs the same quest services on local SQLite, so the same rules apply there once the Unity client registers the area-settings repository (see [Offline play](#offline-play-and-the-unity-installer)). The game client only has to tolerate a refusal quietly.
+
+### Definitions
+
+- **Main story quest**: a quest template whose `category` is `MainStory`, **or** whose `quest_line` is a main act line: `line-act-`, one to four digits, then the end or `-something` (`line-act-3`, `line-act-3-north`; trimmed, case-insensitive). The Unity HUD uses the same rule (`MainStoryLine`). One predicate holds it: `QuestMainStoryExtensions.IsMainStory`. Every other quest is a **side quest**.
+- **A quest's area**: its `area_key`, trimmed and compared case-insensitively. A quest with no area key is in no area, so no area switch touches it.
+- **Per-quest switch**: `quest_template.is_enabled` (migration **21301**; boolean, default true; JSON `isEnabled`; C# `QuestTemplate.IsEnabled`). Off blocks the quest, main story included.
+- **Per-area switch**: table `quest_area_setting` (migration **21302**), one row per area that was ever switched: `side_quests_enabled` (default true) and a `row_version`. An area with no row has side quests on. Off blocks the **side** quests of that area. It never blocks a main story quest.
+- **Blocked** = the quest's own switch is off, or it is a side quest in an area whose side quests are off. `QuestAvailabilityPolicy` decides this in one place, built once per operation from the stored area settings. `ReasonFor` answers `quest-disabled`, `area-side-quests-disabled` or none. The per-quest reason wins when both apply.
+- **Nothing is deleted.** Blocking changes no row. Instances, progress counts and rewards stay as they were.
+
+### What blocked means
+
+| Where | Behaviour |
+|---|---|
+| Offer | Not in `GetAvailableQuestsForTrainerAsync`. In the status view a blocked quest nobody holds reads `Locked`, never `Available`; a held quest keeps its real state. |
+| Start | `AcceptQuestAsync` (by id), `AcceptQuestByContentKeyAsync`, `GrantQuestAsync` (including the location-discovery grant) and the operator's open all throw `QuestDisabledException` before anything is created, restarted or returned. Re-accepting an in-progress blocked quest is refused too. A refused discovery grant does not fail entering the location: the entry succeeds, the discovery claim is released, and the next entry retries. The refusal is logged at Debug without a stack trace (other grant failures stay warnings). |
+| Progress | `QuestObjectiveProjector` skips a blocked in-progress instance: no count, no completion. Events that happen while it is blocked are **not** replayed later. |
+| Claim | `ClaimRewardsAsync` throws before the claim compare-and-set, so the claim is not spent and works once the quest is enabled again. |
+| Operator Complete | Refused: `QuestDisabledException` becomes `ModerationResult.Fail(ModerationReason.QuestDisabled)` (enum value 16), HTTP 409, nothing audited. See [Moderation](18-moderation.md#quest-and-achievement-admin-2026-10-20). |
+| Abandon | Still allowed: it only ends the player's own instance. |
+
+A quest that is part-way through when it is switched off is **frozen**: when it is switched back on, the instance continues from the same counts.
+
+The player status view and the operator quest board (`QuestStatusView`, `AdminQuestInstanceView`, `AdminQuestAvailableView`) carry `isEnabled` and `blockedReason` (`"quest-disabled"`, `"area-side-quests-disabled"` or null), so the reason a quest is off, including a frozen held one, can be shown.
+
+### The main story can be stranded: dependencies and the warning
+
+The block rule is unchanged: off means off, with no automatic exemption. But a main story quest that **needs** a blocked quest cannot start or finish while that quest is blocked. So every place a switch is flipped warns the designer instead.
+
+- Quest B **depends on** quest A when (a) B has a `QuestCompleted` requirement whose reference is A's template id, or (b) B has a `CompleteQuest` objective whose target (single or list) equals A's content key (trimmed, case-insensitive). Deleted templates, requirements and objectives are ignored.
+- A quest is **needed by the main story** when a main story quest reaches it through one or more depends-on steps (transitively; cycles are safe). The main quest named in a warning is the one with the smallest content key that reaches it.
+- Every area entry, in `GET /api/v1/quests/area-settings` and in the `PUT` answer, carries `requiredByMainStory`: one element per **side** quest in that area that the main story needs, sorted by `questContentKey`, `[]` when none. It is listed whether the switch is on or off. Information only. Rule: `QuestMainStoryDependencies.Find`.
+
+```json
+"requiredByMainStory": [ { "questContentKey": "quest-a", "questName": "Quest A",
+                           "mainQuestContentKey": "quest-m", "mainQuestName": "Quest M" } ]
+```
+
+- A `QuestCompleted` requirement is stored as the template id. A content-key reference pushed by the Unity Studio is resolved to the id at upsert, and a key that cannot be resolved fails the push with 400.
+
+**Limits.** Only those two dependency kinds are seen. Dialogue conditions, story beats and other gates are not. As of this work the shipped content has **no side quest that the main story needs** (203 quests, 42 main story), so switching any area off today does not strand the main story through requirements. Disabling a single **main story** quest does block later quests that require it.
+
+### REST
+
+- `PUT /api/v1/quests/templates/bulk`: `UpsertQuestTemplateRequest` has a trailing nullable `isEnabled`. `null` or absent keeps the stored value (true for a new quest), exactly like `category` and `areaKey`. Applying it bumps the template's `rowVersion` like any template write. Every template read (`GET /templates`, `/templates/by-content-key/{key}`, the hydrated list) returns `isEnabled`.
+- `GET /api/v1/quests/area-settings` (any signed-in caller, like `GET /templates`): a JSON array sorted by `areaKey`, one entry per distinct non-blank area key on a live quest template plus every stored setting, merged case-insensitively:
+
+```json
+[ { "areaKey": "Meadow", "sideQuestsEnabled": true, "rowVersion": 0, "hasSetting": false,
+    "sideQuestCount": 7, "mainStoryQuestCount": 3 } ]
+```
+
+  `rowVersion` 0 and `hasSetting` false mean no row is stored yet. The counts cover every live template in the area, enabled or not.
+- `PUT /api/v1/quests/area-settings/{areaKey}` (content-write policy, like `PUT /templates/bulk`): body `{ "sideQuestsEnabled": false, "expectedRowVersion": 0 }`. `sideQuestsEnabled` is required (a missing field is 400, never read as false). `expectedRowVersion` is nullable: null = last write wins, 0 = "I expect no row yet", n > 0 must equal the stored version. 200 answers the same entry shape as the GET after the write. The key is not checked against world locations (a quest's `areaKey` is free text too). With `expectedRowVersion` null the save is last-write-wins even when two first saves race: the loser re-reads and updates, it never answers 409. A row keeps the spelling it was created with; a later PUT in another casing updates that row.
+  - 400 `invalid_area_key` (blank, or over 64 characters after trimming), `invalid_side_quests_enabled` (missing), `invalid_expected_row_version` (negative).
+  - 409 on a stale version: the usual `row-version-conflict` body, with the trimmed area key in `contentKey` (see [Optimistic Concurrency](28-optimistic-concurrency.md#quest-area-settings)).
+  - 401 without a token, 403 without content-write.
+- Refusing a start or claim, on `POST /api/v1/quests/{templateId}/accept`, `POST /api/v1/quests/by-content-key/{contentKey}/accept` and `POST /api/v1/quests/{instanceId}/claim-rewards`: HTTP 409 with
+
+```json
+{ "code": "quest-disabled", "error": "quest_disabled", "message": "Quest 'quest-x' is turned off." }
+```
+
+  When the area switch is the cause, `message` reads `Quest '<contentKey>' is a side quest in an area whose side quests are turned off.` Match on `code == "quest-disabled"` (or `error == "quest_disabled"`).
+- The operator route `POST /api/v1/admin/trainers/{id}/quests/{key}/complete` answers 409 with `{ error, reason: "QuestDisabled" }` for a blocked quest.
+
+### Offline play and the Unity installer
+
+> Status: merged 2026-11-21, server deployed, shipping in game build v0.2.24 (cr-api-unity #192).
+
+Offline play runs the same `QuestDomainService` and `QuestObjectiveProjector` on local SQLite, so the rules are the same code. The offline floor `game-data.bytes` is migrated to schema 21302 (migrations 21301 and 21302 included).
+
+- **Templates.** The local `quest_template` row carries `IsEnabled` (`LocalQuestTemplateSyncClient`, `QuestTemplateSnapshotExtensions`).
+- **Area switches.** The Studio's `QuestAreaSettingsDefinition` asset (provider field `questAreaSettings`) is written into the local `quest_area_setting` table at world init: `LocalQuestAreaSettingSyncClient`, called from `QuestWorldBehaviour`. Last write wins (offline is its own authority). A stored row the asset no longer lists is reset to "side quests enabled", so removing a switch from the asset cannot leave it on in an old install.
+- **Installer.** Both classes take the area-settings repository as a **last, optional** constructor parameter (`IQuestAreaSettingRepository? areaSettings = null`). Null means no area is off (the per-quest flag is still enforced): a container that forgets it **silently ignores every area switch**. A server-side host that builds the quest service or projector without it logs one warning per process saying the area switch is not enforced there. `QuestAreaSettingBindings.Install` binds it (and the sync client) in one place, and a container test resolves both objects and checks they hold it. The AIO does the same server-side and a test guards it. `IQuestDomainService` itself is unchanged.
+- **Refusals are tolerated quietly.** `QuestRefusal.IsQuestDisabled` recognises the offline `QuestDisabledException` and the online 409 with code `quest-disabled` (or the legacy `quest_disabled` tag). The dialogue accept and claim handlers, the auto granter, `QuestGranterBehaviour`, the pickup grant and the reward dispatcher let that refusal pass without an error. The client only reads the answer; it never decides whether a quest is blocked.
+- **Re-sync.** The content fingerprint salt is bumped to `cs2`, so every quest re-syncs into local SQLite once after the update.
+- **Order of rollout.** Deploy the server first: until then the area routes return 404 (the Studio pull logs a warning and goes on). After merging, a Studio push is optional (server defaults are "enabled") and only needed to switch something off.
+- **Not tested.** No end-to-end run against a live server. The granter and pickup MonoBehaviours have no dedicated test (the shared `QuestRefusal` check and the dialogue, dispatcher and offline paths do).
+
+### Where to switch things
+
+- Unity: [Crystalline Rift Studio, Quests tab](?page=unity/08-content-registry#quest-switches-in-the-studio) and the `QuestDefinition` field `isEnabled` ([Scriptable Objects](?page=unity/12-scriptable-objects)).
+- Online: [Quest Editing, Enabled and Quest areas](?page=admin-web/04-quest-editing#turning-quests-off).
+- How-to: [Test only the main story](?page=guides/06-test-only-main-story).
+
+## Walk steps, take item and hidden quests
+
+> Status: merged 2026-11-21, server deployed, shipping in game build v0.2.24 (cr-api #106, stacked on #105). The Unity client is cr-api-unity #193 and the online Studio is cr-admin-web #46. First user: the hidden hatch quest, see [Oaklet Hatch (internal, spoilers)](?page=guides/07-oaklet-hatch-internal).
+
+Four generic building blocks. None of them knows about a particular quest, item or creature.
+
+### `WalkSteps` objective (type 60)
+
+Advanced by the `StepsWalked` outcome, additive by `Quantity`, clamped to `target_count`; it never counts down. The steps are counted by the server from the positions it receives, see [Server-Counted Steps](?page=backend/31-server-counted-steps).
+
+- `target_reference_id` is optional and is an **item content key**. When set, steps count only while the trainer holds at least one of that item in the **backpack** ("carrying"; the backpack is read once per outcome). Steps taken while not carrying it are lost, not replayed later. Blank means every step counts.
+- A blocked quest (see [Turning quests off](#turning-quests-off-per-quest-and-per-area)) does not count steps, like every other objective.
+- **"Carrying" means in the backpack.** Steps and the take use the backpack only. The start requirement `HasItem` is looser: it counts every inventory of the trainer.
+- A host built without `IBackpackItems` counts **no** steps for a carry-conditioned objective (it fails closed) and logs one warning per process (`CarryCheckNotWiredWarning`). `QuestDomainService` and `QuestObjectiveProjector` take `IBackpackItems? backpack = null` as a last optional constructor parameter, after `areaSettings`.
+
+### `TakeItem` reward (type 7)
+
+`reward.referenceId` is an item content key and `quantity` is how many. On claim, **all** `TakeItem` rewards are taken first, with the guarded take (`IItemEntryGuardedWrites.TryTakeFromEntryAsync`, a conditional UPDATE: the same compare-and-set item use relies on), before the claim is spent and before anything is granted. A partial take is rolled back. If a creature grant throws after the take, the item is returned (the claim stays spent: the existing "one lost reward, logged" rule).
+
+Two refusals, both before anything is spent:
+
+| Status | Body | When |
+|---|---|---|
+| 409 | `{ "code": "quest-item-missing", "error": "quest_item_missing", "message": "The quest needs an item you do not have, so its rewards cannot be claimed yet." }` | The trainer does not hold the item. The claim is **not** spent: it works once the item is back. The same refusal for a host without `IBackpackItems`. |
+| 400 | `{ "code": "quest-reward-unavailable", "message": ... }` | The quest has a `TakeItem` reward and a `Creature` reward whose spawner content key is not stored (refused **before** anything is taken or spent), or the creature reward placed nothing (the items are returned and the claim released). |
+
+**One guarded region.** Everything from the first take to the end of the grants is one region. Any exception inside it (a take, the claim compare-and-set, the progress tracker, a grant) returns **every** take. When nothing has been paid yet, the claim is also **released** (un-spent, `IQuestClaimRelease.TryReleaseClaimAsync`, a conditional UPDATE in `BaseQuestInstanceRepository`) so the player can retry; a repository without it logs and leaves the claim spent. If a `Creature` reward places nothing, the items are returned, the claim is released and the answer is **400 `quest-reward-unavailable`** (the same body as above; it used to be a 200 with no creature). If something was already paid (experience, currency, an ability, a placed creature), the claim stays spent and only the items are returned (the existing "one lost reward, logged" rule). A parallel double claim yields exactly one creature and one take.
+
+The claim answer (`POST /api/v1/quests/{instanceId}/claim-rewards`) gains `takenItems: [{ "itemContentKey": "...", "quantity": 1 }]` (an empty array when none); `spawnedCreatureIds` is unchanged. Offline, `QuestClaimResult.TakenItems` carries the same. A claim whose answer holds both a taken item and a spawned creature is what the client plays as a [reveal](?page=unity/52-hidden-quests-and-claim-reveal#the-claim-reveal).
+
+### Hidden quests
+
+`quest_template.is_hidden` (migration **21402**; boolean, default false; JSON `isHidden`; C# `QuestTemplate.IsHidden`). `UpsertQuestTemplateRequest` gets a trailing nullable `isHidden` (null keeps the stored value, false for a new quest). Every template read returns `isHidden`, and `QuestStatusView`, `AdminQuestInstanceView` and `AdminQuestAvailableView` carry it.
+
+- **On the server a hidden quest is an ordinary quest.** It is offered, accepted, progressed, claimed and blocked by the toggles exactly like any other, and it is **not** filtered out of any player quest list (`available`, `active`, `completed`, `{instanceId}`): the client needs them to auto-accept, progress and claim. Hiding is about what the **player is shown**, and the client does that (see [Hidden Quests and the Claim Reveal](?page=unity/52-hidden-quests-and-claim-reveal#what-a-hidden-quest-hides)).
+- **Server-side exclusions.** A completed hidden quest does not increment `quests_completed` or `quests_completed_cat_*` (its outcome carries `Facts[hidden]`); the per-quest `quest_completed_{key}` stat is still written. The Studios leave hidden quests out of the generated per-area "{Area} Quests" achievements.
+- **`isHidden` on player-facing answers.** A client can hide a quest without reading its template: `isHidden` (false by default) is on the quest instance objects returned by `GET .../active`, `.../completed`, `.../{instanceId}`, both accept answers and the claim answer's `instance`, and on the quest entries of every progress report (`updatedObjectives[]`, `completedQuests[]`). `/available` returns templates, which already carry it. If the server cannot read the template it sends false and the client falls back to its own read. The fields are additive.
+- **Operators and designers still see them.** The Studios and the moderation quest board show hidden quests, marked as hidden.
+
+### `HasItem` by content key, and quest push order
+
+`HasItem` requirements evaluate an item GUID. The Studios author them by item content key, and `PUT /templates/bulk` used to store such a key as NULL (a requirement that could never be met). It now resolves a non-GUID `HasItem` reference through `IItemDomainService.GetItemByContentKeyAsync`, like `QuestCompleted` keys. An unknown item key refuses the push with 400 (`HasItem requirement references item 'x', which is not a stored item.`), so **the item must exist on the server before the quest that needs it is pushed**.
+
+**Push order after merging a feature that adds content:** (1) the item exists, by server seed; (2) spawners (a reward `Creature` names a template spawner by content key); (3) quests; (4) pickup placements. For the hatch the item and the pickup definition are seeded by migrations; the spawner, the quest and the placement are Unity content pushed from Content Studio after the deploy (done at the v0.2.24 release, in that order).
+
+### Migrations
+
+| Migration | Domain | What |
+|---|---|---|
+| `M21401AddStepCountingToTrainer` | Trainers | `last_pos_at`, `step_carry`, `location_version` |
+| `M21402AddIsHiddenToQuestTemplate` | Quests | `quest_template.is_hidden` |
+| `M21403SeedHeavyPinecone` | Items | the hatch item (idempotent, both engines) |
+| `M21404SeedHeavyPineconePickup` | Pickups | its pickup definition |
+
+The pickup seed lives in the Pickups domain on purpose: on a fresh database the Items domain migrates before `pickup_definition` exists, so an Items-side pickup seed would be skipped silently (a latent gap in `M21103`, `M21105` and `M21106`, left alone). The offline floor picks all four up (Unity floor schema 21404).
 
 ## The shipped quest chain
 
@@ -754,6 +906,8 @@ Abandoned  (AbandonQuestAsync)
 - The template is not already completed, OR `is_repeatable = true` and `repeat_number < max_repeat_count` (or `max_repeat_count = 0`)
 - All `quest_requirement` rows evaluate to true (AND logic); if there are no requirement rows the quest is ungated
 
+A **blocked** quest (switched off, or a side quest in an area whose side quests are off; see [Turning quests off](#turning-quests-off-per-quest-and-per-area)) is never available, is refused on accept, does not progress and cannot be claimed. Nothing is reset: a held instance continues once the quest is enabled again.
+
 **InProgress** — created by `AcceptQuestAsync`. A matching `quest_objective_progress` row is created for every non-deleted objective template at accept time.
 
 `AcceptQuestAsync` is **idempotent**: a non-repeatable template with any existing instance (any
@@ -819,6 +973,7 @@ When `is_repeatable = true`, a trainer can accept the same template again after 
 | `DefeatTrainersFromList` | 42 | Defeat N DISTINCT trainers from `target_reference_ids` |
 | `FightTrainer` | 43 | Fight a specific trainer: a defeat **or** a loss to a `lossAllowed` trainer counts (`target_reference_id` required, `target_count` 1). `ProgressOutcomeObjectiveMap` maps `TrainerDefeated`, and `BattleLost` with `lossAllowed`, to it (`ObjectivesFor(ProgressOutcome)`); the subject is the `opponentNpcKey` fact; distinct per NPC key, so a repeat is idempotent. A plain loss does not advance. Upsert refuses a missing target or a count other than 1 |
 | `ReachTalentRank` | 50 | Reach a rank in a talent (the "teach a talent" gate, [Talents §8.3](25-talents.md#quest-tie-in)); `target_reference_id` = talent content key, blank matches the highest rank on any talent |
+| `WalkSteps` | 60 | Walk N steps, counted by the server; optional `target_reference_id` = item content key that must be carried. See [Walk steps, take item and hidden quests](#walk-steps-take-item-and-hidden-quests) |
 
 **List objectives (9, 42)** store their targets as a JSON array in `quest_objective_template.target_reference_ids`
 and the targets already counted in `quest_objective_progress.counted_reference_ids` (M7018, both engines,
@@ -978,11 +1133,13 @@ All quest endpoints are prefixed `/api/v1/quests`.
 | `GET` | `/api/v1/quests/available` | List available quest templates for a trainer |
 | `GET` | `/api/v1/quests/active` | List InProgress quest instances for a trainer |
 | `GET` | `/api/v1/quests/{instanceId}` | Get a specific quest instance by ID |
-| `POST` | `/api/v1/quests/{templateId}/accept` | Accept a quest by template id (tooling / wire compatibility) |
-| `POST` | `/api/v1/quests/by-content-key/{contentKey}/accept` | Accept a quest by `content_key` — the route the game client uses; the server resolves its own template row |
+| `POST` | `/api/v1/quests/{templateId}/accept` | Accept a quest by template id (tooling / wire compatibility). 409 `quest-disabled` for a blocked quest |
+| `POST` | `/api/v1/quests/by-content-key/{contentKey}/accept` | Accept a quest by `content_key` — the route the game client uses; the server resolves its own template row. 409 `quest-disabled` for a blocked quest |
+| `GET` | `/api/v1/quests/area-settings` | Per-area side-quest switches (cr-api #105): `[{ areaKey, sideQuestsEnabled, rowVersion, hasSetting, sideQuestCount, mainStoryQuestCount }]`, any signed-in caller. See [Turning quests off](#turning-quests-off-per-quest-and-per-area) |
+| `PUT` | `/api/v1/quests/area-settings/{areaKey}` | Set one area's `sideQuestsEnabled` with an optional `expectedRowVersion` (content-write; 400 / 409 `row-version-conflict`) |
 | `POST` | `/api/v1/quests/abandon` | Abandon an active quest instance |
 | `POST` | `/api/v1/quests/progress` | **Retired (410).** See [How to Advance a Quest Objective from Unity](#how-to-advance-a-quest-objective-from-unity) above |
-| `POST` | `/api/v1/quests/claim` | Claim rewards for a completed quest |
+| `POST` | `/api/v1/quests/{instanceId}/claim-rewards` | Claim rewards for a completed quest. 409 `quest-disabled` while the quest is blocked, 409 `quest-item-missing` (a `TakeItem` item is not held), 400 `quest-reward-unavailable`; the answer lists `takenItems` |
 | `PUT` | `/api/v1/quests/templates/bulk` | Bulk create-or-update quest templates by `content_key` (Crystalline Rift Studio sync). Optional `id` per template = the authored SO id; a stored row under another id is re-keyed to it |
 | `GET` | `/api/v1/quests/templates` | Every template, no children (player-readable). The client's `ServerQuestTemplateIndex` reads it once per session to map a server template id to its `content_key` |
 | `GET` | `/api/v1/quests/templates/by-content-key/{contentKey}` | One template with objectives, rewards and requirements; 404 on unknown key. The Unity `QuestTemplateOnlineOfflineRepository` calls this only when a `content_key` misses the local `quest_template` cache, then upserts the result locally |
@@ -1230,6 +1387,7 @@ removed since acceptance) is ambiguous and is left alone.
 | `Item` (2) | `content_key` of the item in the `item` table | Same as Currency — both reward types resolve to inventory items |
 | `Creature` (3) | `content_key` of a global spawner template | Looks up the spawner via `ISpawnerRepository.GetSpawnerTemplateByContentKeyAsync`, then calls `ICreatureSpawnDomainService.SpawnCreaturesAsync(spawner.Id, new SpawnRequest { TrainerId = trainerId, RequestedQuantity = quantity })` |
 | `Ability` (4) | `content_key` of a single ability, or `null` for every ability this quest gates | Unlocks quest-gated ability progression entries on the trainer's creatures — see below |
+| `TakeItem` (7) | `content_key` of the item to remove | Not a grant: taken from the backpack with a guarded take **before** anything is granted; refused with 409 `quest-item-missing` when absent. See [Walk steps, take item and hidden quests](#walk-steps-take-item-and-hidden-quests) |
 
 ### Ability rewards (quest-gated ability unlocks)
 
@@ -1359,8 +1517,16 @@ The Unity online router calls it for a locally mirrored active instance the serv
 `UpsertFromServerAsync` revives a deleted row (`deleted = false` on conflict) so a mirror sweep that raced a
 server-side accept heals on the next read.
 
+`QuestDomainService` and `QuestObjectiveProjector` take `IQuestAreaSettingRepository? areaSettings = null` as their last constructor parameter (cr-api #105). The AIO registers the repository both keyed (`"quest-area-setting"`) and non-keyed, and DI supplies it. A host that builds either class by hand and omits it enforces only the per-quest flag, never the area switch.
+
 ## Common Mistakes
 
+- **Expecting the area switch to block a main story quest.** It never does: `MainStory` category or a `line-act-N` line exempts a quest. Only the quest's own `isEnabled` can block it.
+- **Forgetting the area key.** A side quest with no `area_key` is in no area, so no area switch affects it. Give it an area key if it should be switchable by area.
+- **Pushing a quest before its item exists.** A `HasItem` requirement (or any item content key the push resolves) naming an item the server does not store refuses the push with 400. Seed or push the item first.
+- **Expecting a hidden quest to be hidden by the server.** It is not filtered from any list; the client hides it.
+- **Switching off a side quest the main story needs.** The server blocks it anyway; the Studios warn (see [the dependency rule](#the-main-story-can-be-stranded-dependencies-and-the-warning)).
+- **Passing a missing `sideQuestsEnabled`.** `PUT /area-settings/{areaKey}` answers 400; it never reads a missing field as false.
 - **Registering `QuestDomainService` as Singleton.** It must be `AddScoped` because `IConditionEvaluator` depends on `IStatService`, which is Scoped. A Singleton cannot capture a Scoped service.
 - **Forgetting both keyed and non-keyed repository registrations in Program.cs.** The domain service resolves non-keyed. REST endpoints that use `[FromKeyedServices]` resolve keyed. Both registrations must exist. Looking at the actual `Program.cs`, quest repositories are registered as non-keyed singletons only — if you add keyed registrations for the quest repositories, also keep the non-keyed ones.
 - **A list objective that never advances.** `DefeatCreaturesFromList` / `DefeatTrainersFromList` match by
@@ -1384,6 +1550,9 @@ server-side accept heals on the next read.
 ## Related Pages
 
 - [Progress Dispatcher](?page=backend/23-progress-dispatcher)
+- [Server-Counted Steps](?page=backend/31-server-counted-steps) - how positions become steps
+- [Oaklet Hatch (internal, spoilers)](?page=guides/07-oaklet-hatch-internal) - the first hidden quest
+- [Test only the main story](?page=guides/06-test-only-main-story) - how to switch off side quests per area, or single quests, and switch them back on
 - [Quest Helpers](?page=unity/50-quest-helpers) - the client setting, Track button and authored helper markers
 - [Stats and Lifetime Tracking](?page=backend/08-stats-system) — the Stats domain that `RecordProgressEventAsync` writes to as a side-effect
 - [NPC System](?page=backend/02-npc-system) — NPCs are the quest givers; `giver_npc_content_key` links templates to NPC content keys
@@ -1461,3 +1630,5 @@ one), raises each incomplete objective to its target, completes the instance thr
 rewards. One-shot quests are idempotent (the second call answers `alreadyDone`); a repeatable quest starts and pays a new repeat.
 A reward failure after the claim marker is set is reported (`rewardsPaid: false`, `reason`) and **not auto-retried**. Full
 rulings, response shape and audit kind: [Moderation](18-moderation.md#quest-and-achievement-admin-2026-10-20).
+
+**Blocked quests (cr-api #105).** `AdminCompleteAsync` refuses a quest that is blocked (switched off, or a side quest in an area whose side quests are off) with `QuestDisabledException`, before it grants, restarts or completes anything. `ModerationService.CompleteQuestAsync` answers `ModerationResult.Fail(ModerationReason.QuestDisabled)`: HTTP 409, `{ error, reason: "QuestDisabled" }`, no audit row (nothing happened). Switch the quest back on first. The board (`GET .../quests`) shows `isEnabled` and `blockedReason` per row.

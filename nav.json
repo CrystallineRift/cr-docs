@@ -210,6 +210,16 @@
     "path": "backend/30-ability-learning"
   },
   {
+    "section": "Backend",
+    "title": "Server-Counted Steps",
+    "path": "backend/31-server-counted-steps"
+  },
+  {
+    "section": "Backend",
+    "title": "Gameplay Analytics",
+    "path": "backend/32-analytics"
+  },
+  {
     "section": "Introduction",
     "title": "Changelog",
     "path": "changelog"
@@ -248,6 +258,16 @@
     "section": "Guides",
     "title": "Configuring Scene DI (Zenject SceneContext)",
     "path": "guides/05-setup-di-scene-context"
+  },
+  {
+    "section": "Guides",
+    "title": "Test Only the Main Story",
+    "path": "guides/06-test-only-main-story"
+  },
+  {
+    "section": "Guides",
+    "title": "Oaklet Hatch (internal, spoilers)",
+    "path": "guides/07-oaklet-hatch-internal"
   },
   {
     "section": "Unity",
@@ -498,5 +518,10 @@
     "section": "Unity",
     "title": "Creature Showcase",
     "path": "unity/51-creature-showcase"
+  },
+  {
+    "section": "Unity",
+    "title": "Hidden Quests and the Claim Reveal",
+    "path": "unity/52-hidden-quests-and-claim-reveal"
   }
 ]

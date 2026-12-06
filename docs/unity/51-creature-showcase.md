@@ -74,7 +74,7 @@ Output goes to `<out>/<creature key>/` as `stills/`, `closeups/`, `frames/<seque
 Unity -batchmode -projectPath <project> -executeMethod CR.Game.Creatures.Editor.CreatureCapture.RunBatch -captureOut <dir> [-captureKeys mudcalf,zephlet] [-captureWhat stills,closeups,frames,facts] [-captureTile 1024]
 ```
 
-Do not pass `-nographics`: the cameras must render. `-captureOut` is required. `-captureKeys` is a comma-separated list of creature keys (`mudcalf` and `creature_mudcalf` both work); a model-only creature is named by its plain key (`kelpie`), and its output goes to `<out>/creature_kelpie/`; leave it out for the seven featured creatures. `-captureWhat` takes any of `stills`, `closeups`, `frames`, `facts` (or `all`, the default). `-captureTile` is the still size in pixels, 64 to 4096, default 1024. With the Editor open, the CLI command `cr_creature_capture` takes the same options as `out`, `keys`, `what` and `tile`; it refuses to run in Play mode.
+Do not pass `-nographics`: the cameras must render. `-captureOut` is required. `-captureKeys` is a comma-separated list of creature keys (`mudcalf` and `creature_mudcalf` both work); a model-only creature is named by its plain key (`kelpie`), and its output goes to `<out>/creature_kelpie/`; leave it out for the eight featured creatures. `-captureWhat` takes any of `stills`, `closeups`, `frames`, `facts` (or `all`, the default). `-captureTile` is the still size in pixels, 64 to 4096, default 1024. With the Editor open, the CLI command `cr_creature_capture` takes the same options as `out`, `keys`, `what` and `tile`; it refuses to run in Play mode.
 
 **Contact sheets and comparisons.** `ci/creature-capture-sheets.py` needs Python 3 with Pillow:
 

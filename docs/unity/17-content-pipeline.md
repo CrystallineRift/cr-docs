@@ -285,9 +285,9 @@ The texture keeps its name, format and size, so the existing `.fbx.meta` and mat
 | Cindrakar | 1,386 (8) | shoulders, chest and head off the rig |
 | Mudcalf | 781 (8) | same cause |
 
-The game shape was up to 9 % of the body height away from the rig. Bone scale was ruled out (no bone in these rigs is scaled), so the cause is the cut to four weights alone.
+The game shape was up to 9 % of the body height away from the rig. Bone scale was ruled out (no bone in these rigs is scaled), so the cause is the cut to four weights alone. (True of these rigs; bone scale is now allowed per model, see below.)
 
-**The rule.** Export with weights fitted to four bones: the fit keeps the skinned position of the original weights over every frame of every clip, and roughly halves the error that plain truncation would leave. The rigging skill's exporter (`q_export_fbx.py`) does this by itself when a vertex still has more than four influences (`LIMIT_INFLUENCES=0` skips it), and refuses to export a rig that has bone scale keys, a bone whose scale inheritance is not Full, or a non-uniform object scale, because FBX and Unity cannot express those the way Blender does. The re-baked Gaterbear and Zephlet were fitted the same way.
+**The rule.** Export with weights fitted to four bones: the fit keeps the skinned position of the original weights over every frame of every clip, and roughly halves the error that plain truncation would leave. The rigging skill's exporter (`q_export_fbx.py`) does this by itself when a vertex still has more than four influences (`LIMIT_INFLUENCES=0` skips it), and refuses to export a rig that has bone scale keys unless the model's config opts in (see Oaklet and the round-body rig below), a bone whose scale inheritance is not Full, or a non-uniform object scale, because FBX and Unity cannot express those the way Blender does. The re-baked Gaterbear and Zephlet were fitted the same way.
 
 **The regression test.** `RiggedCreatureDeformationTests` (EditMode, `Assets/CR/Tests/Editor/`, with the parser and matcher in `DeformationTruthFile.cs`) compares Unity's skinned mesh with positions exported from Blender. For every `Assets/CR/Prefabs/<model>.deform_truth.bytes` it:
 
@@ -296,7 +296,7 @@ The game shape was up to 9 % of the body height away from the rig. Bone scale wa
 3. samples the clip at `(frame - 1) / 24` seconds, because the FBX takes are 24 fps and start on frame 1, so Blender frame f is clip time (f-1)/24;
 4. fails when the worst vertex is 0.5 % of the height or more away from Blender, or the 99th percentile is 0.1 % or more. The message names the model, clip, frame and clip time, and the body region (the bone that owns the vertex).
 
-A truth file holds 400 vertices and 16 poses, about 83 KB, chosen where the skin is most sensitive to the cut to four weights. Other tests check that the expected truth files exist (so an empty folder cannot pass), that each truth file has its FBX and stays under 150 KB, and the parser, the frame-to-time mapping and the deviation arithmetic. It currently covers `cindralis_firecat`, `cindraker_firecat`, `mudcalf_anim`, `gatorbear` and `zephlet`.
+A truth file holds 400 vertices and 16 poses, about 83 KB, chosen where the skin is most sensitive to the cut to four weights. Other tests check that the expected truth files exist (so an empty folder cannot pass), that each truth file has its FBX and stays under 150 KB, and the parser, the frame-to-time mapping and the deviation arithmetic. It currently covers `cindralis_firecat`, `cindraker_firecat`, `mudcalf_anim`, `gatorbear` and `zephlet`, plus `oaklet` in cr-api-unity #188.
 
 - **Adding a model:** put its `<model>.deform_truth.bytes` next to the FBX in `Assets/CR/Prefabs/` (Unity makes the `.meta`; commit it) and add the model's base name to `ExpectedTruthModels` in the test.
 - **Re-exporting a model:** the truth belongs to one mesh and one set of weights. Any re-export that changes either (a different `DECIMATE`, a re-weight) must regenerate the `.deform_truth.bytes` in the same change. The exporter writes it next to the FBX by default (`COMPACT_TRUTH=0` skips it). For a model with a full `.deform_truth.bin` and no compact file, `python3 -I compact_truth.py <name>.deform_truth.bin <name>.deform_truth.bytes` (in the skill's `scripts/`) makes one, with a weaker vertex choice.
@@ -377,6 +377,20 @@ A model-only creature is a rigged prefab with no `CreatureDefinition`, no Addres
 
 The `Fainted_height_limits_are_the_default_except_for_round_bodies_and_never_above_the_cap` test checks that every other rigged prefab uses the default and that no limit is above the cap. `CreatureShowcaseModelOnlyTests` builds a throwaway model-only prefab from a copy of `oaklet.fbx` and checks that the showcase lists it last, with its animator states and no reaction profile or evolutions.
 
+## Oaklet and the round-body rig
+
+Status: merged on 2026-11-21: cr-api-unity #188 and the server seed cr-api #103 (deployed to production). Ships in game build v0.2.24. Oaklet is a round creature, a pinecone owl. It needed a new rig type in the `animating-quadrupeds` skill, the **round body** ("roundling").
+
+**The model.** `oaklet.fbx` is a Meshy AI model (see the AI Content Ledger), 17,921 vertices as Unity imports it (budget 40,000), 17 bones, at most four influences per vertex from the start, eight clips (Idle, Walk, Run, Attack, Jump_Attack, Roar, Hit, Faint). The prefab root scale is 0.841, which makes it 0.8 m tall. It has Battle and World controllers and no Attack_Bite clip, so the presenter falls back. The rig and animation were generated by Claude Code scripts.
+
+**The rig.** Hips, belly and chest are a connected chain for the three body thirds. A rigid `face` bone owns the whole face disc (eyes, beak, blush, fur ring), so the eyes never warp. The flank scales are rigged as stubby wings (a patch of scales per side). Ear tufts, a two-bone twig and short legs with feet complete it. The model has no eyelids, so the eyes stay open in every clip, Faint included.
+
+**Bone scale is opt-in, with proof.** The exporter used to refuse every bone scale key. Squash and stretch on a round body needs it, so a model's config can now say `"bone_scale": {"allowed": true, "max_pct": 15, "face_max_pct": 15}`. With that flag the audit limits every key to `max_pct` from 1 and reports the range per bone. It still refuses an `inherit_scale` other than Full and a scaled object. Oaklet scales hips, belly and chest (volume kept, each key between about 0.95 and 1.04) and counter-scales the face (0.886 to 1.148) so the disc keeps its shape. The proof that Unity shows what Blender shows is the deformation test above: 48 sampled poses (6 per clip, all 8 clips) against Blender, worst 0.000 % of height, and the repo's compact truth file `oaklet.deform_truth.bytes` passes `RiggedCreatureDeformationTests` (worst 0.0001 %). Every clip keeps a scale curve on hips, belly, chest and face, with animation compression off. FBX and Unity inherit parent scale fully, which equals Blender's Full inheritance, so nothing needs a fallback.
+
+**Faint.** Oaklet plops down sitting and slumps, held on the last frames. Creatures faint, they never die. A round body does not lie flat, so the held height is about 0.91 of standing. The lying-down limit is now data: `CreatureDefinition.faintedHeightLimit` is a client-only field (default 0.85, Oaklet 0.95), and the Faint check in `RiggedCreatureModelTests` reads it from the definition. The limit is capped at 0.95 in code (`CreatureDefinition.MaxFaintedHeightLimit`), and a test pins Oaklet at 0.95 and every other rigged creature at 0.85. The Content Studio push builds its payload from named fields, so this field is never sent to the server.
+
+**Showcase and floor.** The showcase's featured list is now eight (see Creature Showcase). The offline floor was re-baked with `--base` (see Standalone Builds).
+
 ## Pushing Studio content from the CLI
 
 Studio's **Push All Content** button has a headless twin for the open Editor, so a push no longer needs the window or a modal. Both call the same method (`ContentStudioTool.QueueAllContentPush`), so the order (creatures first, trainer battles last, then the achievements catalog), the per-asset saves and the `ContentPushLog` stamps are identical. The stamps are what clear the **Push N Edits** pill.
@@ -391,6 +405,8 @@ unity cmd --project-path <cr-api-unity> cr_studio_push_status --args cancel
 - **`dry`** prints the server the Studio points at (the Local/Production switch), then `N of M edited since last push` for every tab, the total, and the same "these types remove server rows the assets do not list" text the dialog shows. It reloads the asset lists first, so a long-open window's stale lists cannot hide edits. A bare call does the same as `dry`; only `go` pushes, standing in for the dialog's confirm.
 - **`go`** queues one `StudioJob` per type plus one for achievements. `StudioJobRunner` steps them on `EditorApplication.update`, one request per tick, so the command returns before anything is sent. It refuses while the runner is already busy.
 - **`cr_studio_push_status`** reads `PushRunLedger` (shared with the window's own Push All): `RUNNING`, `DONE`, `DONE WITH FAILURES` or `STOPPED`, the job in progress, and `OK` / `FAILED` per type. A type stopped part-way is listed as never answered and is not stamped.
+
+- Since the quest switches (cr-api-unity `feat/quest-toggles`) `dry` also prints a `Quest area settings:` line, and `cr_studio_capture <folder>` photographs the Quests tab for pull requests; see [Content Registry, Quest switches in the Studio](?page=unity/08-content-registry#quest-switches-in-the-studio).
 
 A push writes live content to that server, so the user runs `go`. The ledger and the queue are lost on a domain reload (a script compile); a push interrupted that way shows as `STOPPED`, and the unstamped types stay pending.
 
