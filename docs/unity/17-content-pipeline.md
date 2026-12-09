@@ -244,18 +244,28 @@ The budget sits above the lightened exports and the models that arrived light, a
 
 | Key | Display name | Body and rig | Triangles | Unity vertices | Bones |
 |---|---|---|---|---|---|
-| `kelpie` | Kelpie (working name) | Quadruped, calf style with horse overrides | 23,174 | 14,755 | 22 |
-| `drofflow` | Drofflow | Quadruped, bear style (the trunk rides the head) | 26,320 | 21,175 | 22 |
+| `kelpie` | Kelpie (working name) | Quadruped, calf style with horse overrides | 23,306 | 15,099 | 22 |
+| `drofflow` | Drofflow | Quadruped, bear style (the trunk rides the head) | 25,956 | 20,817 | 22 |
 | `flora_goat` | Flora Goat (working name) | Quadruped, calf style, calmed (goat) | 25,122 | 21,656 | 22 |
 | `fungus_beast` | Fungus Beast (working name) | Quadruped, bear style | 23,916 | 19,081 | 22 |
-| `swampgator` | Swampgator (working name) | Quadruped, big-cat style with low reptile overrides | 25,154 | 19,078 | 22 |
-| `gustlet` | Gustlet | Bird | 25,726 | 20,178 | 27 |
+| `swampgator` | Swampgator (working name) | Quadruped, big-cat style with low reptile overrides | 25,340 | 18,891 | 22 |
+| `gustlet` | Gustlet | Bird (tail fan collapsed into a narrow bundle in the rest mesh) | 25,726 | 20,151 | 27 |
 | `zephyros` | Zephyros | Bird (the head is modelled turned and straightened by the rig) | 24,996 | 21,096 | 27 |
-| `crystal_hercules` | Crystal Hercules (working name) | Custom "beetle": dome shell, nine short legs (five left, four right), cut crystal mouth | 25,242 | 19,021 | 23 |
+| `crystal_hercules` | Crystal Hercules (working name) | Custom "beetle": long shell (1.5 times its width, lengthened from the round sculpt), nine short legs (five left, four right), cut crystal mouth | 23,502 | 18,976 | 23 |
 | `shriekestra` | Shriekestra | Custom "shrub": rooted bush, five flower faces, each with its own jaw | 26,448 | 22,922 | 30 |
 | `hercules_larva` | Hercules Larva (working name) | Custom grub: segmented body, six legs, hook mandibles and palps | 25,692 | 18,561 | 26 |
 
 These models are AI-generated placeholders and are listed in the [AI content ledger](?page=content/01-ai-content-ledger).
+
+**Corrections after review (2026-12-08).** Seven of the ten were corrected after being looked at in Unity, and the lessons apply to any new model:
+
+- **Check the shut mouth close up, on the exported mesh.** A sculpt with an open mouth can have teeth that cross or stick out past the lips once the jaw is shut (Swampgator, Kelpie), and a shut angle taken too far drives the jaw into the skull (Fungus Beast). Calibrate the shut angle where the lips meet, and re-seat or shorten teeth on the working copy rather than leave them crossing.
+- **A part sculpted spread cannot be folded by one or two bones.** Gustlet's tail was a flat fan on two bones; it was collapsed in the rest mesh and is held up in every clip.
+- **A turned head straightened over a short neck leaves a fold.** Drofflow's right shoulder caved for that reason; the neck is now straightened with a soft falloff and the skin rebuilt. Compare each walk frame with the mirrored frame half a cycle later.
+- **Look at every frame of a walk from behind**, not thumbnails: Flora Goat's hoof stalled and snapped at toe-off.
+- **Proportions can be changed on the working copy** with a smooth mapping that moves legs and small parts rigidly (Crystal Hercules' shell was lengthened to 1.5 times its width).
+
+The owner's screenshots, before and after pictures and notes for each are in `CR/docs/2026-12-06-creature-models/<key>/feedback/` and `fix/`.
 
 **Lightening on export.** The rigging skill (`animating-quadrupeds`) can write a lighter mesh while exporting, without touching the rigged `.blend`. It has two modes, set with environment variables when running `q_export_fbx.py` or with keys under `"export"` in the model's `<file>.quadruped.json` config (the environment variable wins; nothing set means the export is unchanged):
 
