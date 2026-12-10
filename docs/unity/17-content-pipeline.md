@@ -217,9 +217,9 @@ after a seed migration rather than trusting that it ran.
 
 ## Rigged creature models: the vertex budget
 
-Eight creatures use our own rigged models instead of the placeholder packs: Mudcalf, Gaterbear, Cindris, Cindralis, Cindrakar, Zephlet, Zephryne and Oaklet (Oaklet merged 2026-11-21: cr-api-unity #188). Each prefab under `Assets/CR/Prefabs/Creatures` is a variant of an FBX under `Assets/CR/Prefabs`.
+Eight creatures with a species definition use our own rigged models instead of the placeholder packs: Mudcalf, Gaterbear, Cindris, Cindralis, Cindrakar, Zephlet, Zephryne and Oaklet. Ten more rigged models have no species yet (see "Model-only creatures" below). Each prefab under `Assets/CR/Prefabs/Creatures` is a variant of an FBX under `Assets/CR/Prefabs`.
 
-Three of these models first shipped straight from the mesh generator at hundreds of thousands of vertices, and two of them roam the starting meadow in numbers. They were re-exported at about 30,000 vertices each. The other four models were already between 8,000 and 13,000.
+Three of these models first shipped straight from the mesh generator at hundreds of thousands of vertices, and two of them roam the starting meadow in numbers. They were re-exported at about 30,000 vertices each. The other models that existed then were already between 8,000 and 13,000.
 
 | Model | Vertices before | Vertices now (as Unity imports them) | FBX size before | FBX size now |
 |---|---|---|---|---|
@@ -233,12 +233,39 @@ The counts are the vertices the engine draws, with UV seams split. The object, b
 
 | Test | Checks |
 |---|---|
-| `The_seven_rigged_creatures_are_found` | The rigged prefabs above are all picked up (the test keeps its old name; Oaklet is added in cr-api-unity #188), so a renamed or moved prefab cannot silently drop out of the other checks. |
+| `The_rigged_creatures_with_definitions_are_found` | The eight prefabs with a species (Mudcalf, Gaterbear, Cindris, Cindralis, Cindrakar, Zephlet, Zephryne, Oaklet) are all picked up, so a renamed or moved prefab cannot silently drop out of the other checks, and each has a `CreatureDefinition` whose `assetKey` is `creatures/<name>`. |
 | `Every_rigged_creature_mesh_is_within_the_vertex_budget` | Vertices summed over every `SkinnedMeshRenderer` and every plain `MeshFilter` mesh on the prefab are at most 40,000, so an extra unskinned mesh cannot dodge the budget. The failure message lists the offending model and its count. |
 | `Every_rigged_creature_still_binds_to_its_model` | Each skinned mesh has a mesh, bones that are all bound, as many bones as bind poses, and no missing material; the mesh is not Read/Write; the root has an Animator with a valid avatar and a battle controller, a `CreatureBattlePresenter`, and a `CreatureWorldAnimation` with a world controller. |
 | `Every_rigged_creature_deforms_when_animated` | The Idle pose and a mid-Attack pose differ by at least 5 % of the creature's height. A prefab whose bones no longer match a re-exported FBX bakes the same bind pose for both and fails. |
 
 The budget sits above the lightened exports and the models that arrived light, and below a raw generator mesh. Do not raise it to make a heavy model pass; lighten the model.
+
+**Ten model-only creatures (2026-12-06).** Ten more rigged models were added without a species. The mesh of each was generated with Meshy (AI), at between 1.0 and 2.7 million triangles. Each was reduced in Blender to a 300,000-triangle working mesh, rigged and animated with the `animating-quadrupeds` skill, and exported with `REBAKE=1 LIMIT=fit` at about 25,000 triangles with a 2048-pixel albedo. Every one has nine clips: Idle, Walk, Run, Attack, Jump_Attack, Attack_Bite, Roar, Hit and Faint for the quadruped and custom bodies, and Idle, Walk, Run, Fly, Attack, Attack_Peck, Roar, Hit and Faint for the birds. All are inside the 40,000-vertex budget. Work files (the rigged `.blend`, a `REPORT.md` per creature and check sheets) are kept outside the repositories, in `CR/docs/2026-12-06-creature-models/<key>/`.
+
+| Key | Display name | Body and rig | Triangles | Unity vertices | Bones |
+|---|---|---|---|---|---|
+| `kelpie` | Kelpie (working name) | Quadruped, calf style with horse overrides | 23,306 | 15,099 | 22 |
+| `drofflow` | Drofflow | Quadruped, bear style (the trunk rides the head) | 25,956 | 20,817 | 22 |
+| `flora_goat` | Flora Goat (working name) | Quadruped, calf style, calmed (goat) | 25,122 | 21,656 | 22 |
+| `fungus_beast` | Fungus Beast (working name) | Quadruped, bear style | 23,916 | 19,081 | 22 |
+| `swampgator` | Swampgator (working name) | Quadruped, big-cat style with low reptile overrides | 25,340 | 18,891 | 22 |
+| `gustlet` | Gustlet | Bird (tail fan collapsed into a narrow bundle in the rest mesh) | 25,726 | 20,151 | 27 |
+| `zephyros` | Zephyros | Bird (the head is modelled turned and straightened by the rig) | 24,996 | 21,096 | 27 |
+| `crystal_hercules` | Crystal Hercules (working name) | Custom "beetle": long shell (1.5 times its width, lengthened from the round sculpt), nine short legs (five left, four right), cut crystal mouth | 23,502 | 18,976 | 23 |
+| `shriekestra` | Shriekestra | Custom "shrub": rooted bush, five flower faces, each with its own jaw | 26,448 | 22,922 | 30 |
+| `hercules_larva` | Hercules Larva (working name) | Custom grub: segmented body, six legs, hook mandibles and palps | 25,692 | 18,561 | 26 |
+
+These models are AI-generated placeholders and are listed in the [AI content ledger](?page=content/01-ai-content-ledger).
+
+**Corrections after review (2026-12-08).** Seven of the ten were corrected after being looked at in Unity, and the lessons apply to any new model:
+
+- **Check the shut mouth close up, on the exported mesh.** A sculpt with an open mouth can have teeth that cross or stick out past the lips once the jaw is shut (Swampgator, Kelpie), and a shut angle taken too far drives the jaw into the skull (Fungus Beast). Calibrate the shut angle where the lips meet, and re-seat or shorten teeth on the working copy rather than leave them crossing.
+- **A part sculpted spread cannot be folded by one or two bones.** Gustlet's tail was a flat fan on two bones; it was collapsed in the rest mesh and is held up in every clip.
+- **A turned head straightened over a short neck leaves a fold.** Drofflow's right shoulder caved for that reason; the neck is now straightened with a soft falloff and the skin rebuilt. Compare each walk frame with the mirrored frame half a cycle later.
+- **Look at every frame of a walk from behind**, not thumbnails: Flora Goat's hoof stalled and snapped at toe-off.
+- **Proportions can be changed on the working copy** with a smooth mapping that moves legs and small parts rigidly (Crystal Hercules' shell was lengthened to 1.5 times its width).
+
+The owner's screenshots, before and after pictures and notes for each are in `CR/docs/2026-12-06-creature-models/<key>/feedback/` and `fix/`.
 
 **Lightening on export.** The rigging skill (`animating-quadrupeds`) can write a lighter mesh while exporting, without touching the rigged `.blend`. It has two modes, set with environment variables when running `q_export_fbx.py` or with keys under `"export"` in the model's `<file>.quadruped.json` config (the environment variable wins; nothing set means the export is unchanged):
 
@@ -292,6 +319,73 @@ The test samples 400 vertices and 16 poses, so it catches defects of several per
 Cindralis: the step that turns the posed sculpt into a square neutral stance read the body's heading from short chest bones whose landmarks sat off-axis, and turned the chest 19.7 degrees against the hips. Front feet, shoulders and elbows ended up to 15 % of the body height from their mirror positions, so the body looked contorted. The stance was rebuilt from the sculpt: the heading comes from the skin's centre line, the spine joints sit on one line, shoulders and hips are mirrored, left and right legs have equal lengths, and the skin in the blend zones is relaxed after un-posing. All nine clips were rebuilt on the new body with the same take names and frame ranges, the weights are fitted to four bones, and the truth file was regenerated. The shoulder line against the hips went from 19.1 to 0.6 degrees; the textures are unchanged.
 
 **Stance check.** The rigging skill's `q_check` has a stance check (straightness seen from above, and left/right symmetry of shoulders, hips, elbows, knees and feet), and a model must pass it before export. Judge stance on Unity captures taken from above, from the front and from both sides (see Creature Showcase, Capturing creatures as Unity draws them), not on the Blender render.
+
+## Rigged creature models: building the prefab and controllers
+
+`RiggedCreatureBuilder` (Editor only, `Assets/CR/Game/Creatures/Editor/RiggedCreatureBuilder.cs`) turns one rigged FBX into the files the game uses, in one step, so nobody wires a prefab and two Animator controllers by hand. The logic that needs no Unity (clip fallbacks, parsing the batch argument) is in `Assets/CR/Game/Creatures/Logic/` (`RiggedClipFallback.cs`, `RiggedBuildSpec.cs`).
+
+**Files a model needs first.** Put these in `Assets/CR/Prefabs/`; all three are written by the `animating-quadrupeds` skill export:
+
+- `<key>.fbx`
+- `<key>_albedo.jpg` or `<key>_albedo.png`
+- `<key>.deform_truth.bytes` (used by the deformation test in "Rigged creature models: four bone influences")
+
+**What a build does.** For a key `<key>` it:
+
+1. **Sets the FBX import settings** to match `oaklet.fbx`: a Generic rig with its own avatar, animation compression off, curves resampled, no axis baking, file units and scale, mesh not Read/Write, standard skin weights, and materials imported into the prefab and named after the texture. One clip is made per take, named without the `Armature|` prefix; only Idle, Walk, Run and Fly loop. Clips already set up on the model whose take still exists are left as they are (hand-added events and masks survive); clips of takes that are gone are dropped and new takes are appended. A second run that changes nothing does not reimport.
+2. **Copies the template creature's controllers** to `<key>_Battle.controller` and `<key>_World.controller` in `Assets/CR/Prefabs/Creatures`, and replaces every clip in them (including clips inside blend trees) with the model's clip of the same name. An existing target keeps its `.meta`, so its GUID, and every prefab that points at it, stay valid.
+3. **Falls back for missing clips.** Idle, Walk, Run, Attack, Hit and Faint are required; a model that lacks one fails the build. A missing optional clip uses a substitute, and each substitution is listed in the build result:
+
+   | Clip the template uses | Used when the model lacks it |
+   |---|---|
+   | `Jump_Attack` | `Attack` |
+   | `Attack_Bite` | `Attack` |
+   | `Attack_Peck` | `Attack_Bite`, then `Attack` |
+   | `Fly` | `Run` |
+   | `Roar` | `Idle` |
+
+4. **Builds `<key>.prefab`** as a variant of the FBX, shaped like `oaklet.prefab`: an Animator with the Battle controller, an `Audio Source` child, a `CreatureBattlePresenter` wired to both, and a `CreatureWorldAnimation` with the World controller. If the prefab already exists it is updated in place.
+5. **Sets the size.** When a standing height in metres is given, the build measures the height of the skinned mesh in the first frame of Idle at root scale 1 and scales the prefab root by `height / measured`. With no height (0) the root scale is left alone (1 on a new prefab).
+
+Nothing is pushed to the server and no `CreatureDefinition` is written.
+
+**The `force` guard.** Without `force`, the build refuses when the key already has a `CreatureDefinition` whose `assetKey` is `creatures/<key>`, because that prefab and those controllers are species wiring and would be overwritten with the template's state machine. It also refuses when the key is the template itself and the output is the default folder. The error says to pass `force=true`.
+
+**A failed build leaves nothing behind.** A missing model, a missing required clip, a clip the template needs that has no fallback, or a zero measured height stops the build. Files the run created are deleted, with their `.meta`; files that existed before the run are kept.
+
+**Which template.** Use `oaklet` for walkers and for custom bodies (beetle, shrub, grub). Use `zephlet` for birds, so the Fly and Attack_Peck states of a bird are kept.
+
+**Running it.** With the Editor open, use the CLI command:
+
+```
+cr_build_rigged_creature key=kelpie height=1.9 template=oaklet force=false
+```
+
+`key` is required. `height` is the standing height in metres (0 keeps the scale), `template` defaults to `oaklet`, and `force` defaults to false. A failure is returned and logged as `[RiggedCreatureBuilder] <key>: FAILED: <reason>`. With the Editor closed, build several in one batch run (the entry is `key`, `key:height` or `key:height:template`; `force` is not available in batch mode):
+
+```
+Unity -batchmode -projectPath <project> -executeMethod CR.Game.Creatures.Editor.RiggedCreatureBuilder.BuildFromCommandLine -riggedKeys "kelpie:1.9,gustlet:0.5:zephlet"
+```
+
+The process exits with 0 only if every build succeeded. Afterwards run `RiggedCreatureModelTests` and `RiggedCreatureDeformationTests`, and judge the result on Unity captures (see Creature Showcase, Capturing creatures as Unity draws them).
+
+## Model-only creatures
+
+A model-only creature is a rigged prefab with no `CreatureDefinition`, no Addressables entry and no server content. It exists so a model can be seen and checked in Unity before anyone decides it becomes a species. The ten creatures above are model-only.
+
+- **Where they show.** The Creature Showcase lists them after the defined creatures, alphabetically, with the content key `model_<name>` and the label "<Name> (model only)", where the name is the prefab name with underscores read as spaces and each word capitalised (`kelpie` is "Kelpie (model only)", `crystal_hercules` is "Crystal Hercules (model only)"). The list is every rigged prefab whose key no `CreatureDefinition` claims (`ModelOnlyShowcase`).
+- **Never pushed.** Studio sync pushes definitions, so a model with no definition is never pushed and does not reach the server or other players.
+- **Making one a real species.** Author the `CreatureDefinition` and its Addressables entry as for any creature (see "Authoring a creature headlessly"). If the model has an entry in `ModelOnlyFaintedHeightLimits` in `RiggedCreatureModelTests.cs`, put the same number in the definition's `faintedHeightLimit` and remove the entry. Once a definition exists, the build guard treats the key as species wiring and refuses to rebuild it without `force`.
+
+**Tests.** The model tests in `RiggedCreatureModelTests` run over model-only prefabs as well as the ones with species. A model-only prefab is held to the default fainted-height limit, 0.85 of its standing height, unless `ModelOnlyFaintedHeightLimits` lists it. Three are listed, each at 0.95:
+
+| Model | Limit | Reason |
+|---|---|---|
+| `swampgator` | 0.95 | The body is already belly-low when standing and its back spines set the height, so fainting lowers it only by its belly clearance. |
+| `crystal_hercules` | 0.95 | A dome shell on short legs; fainted, it rests on the shell rim, which is nearly as tall as it stands. |
+| `hercules_larva` | 0.95 | A grub that already lies along the ground; fainting lowers it only by the clearance its short legs gave it. |
+
+The `Fainted_height_limits_are_the_default_except_for_round_bodies_and_never_above_the_cap` test checks that every other rigged prefab uses the default and that no limit is above the cap. `CreatureShowcaseModelOnlyTests` builds a throwaway model-only prefab from a copy of `oaklet.fbx` and checks that the showcase lists it last, with its animator states and no reaction profile or evolutions.
 
 ## Oaklet and the round-body rig
 
