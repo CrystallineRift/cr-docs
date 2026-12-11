@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-11 — Player reports: bug reports and ideas from the game, triaged in Studio (branches `feature/player-reports` in cr-api, cr-api-unity, cr-admin-web)
+
+- **Why:** players can tell the team about a bug or an idea from inside the game, with a screenshot and the session log, and operators can read and triage them in Studio.
+- **Status:** built on the feature branches; not merged or deployed. The S3 bucket and IAM user are set up (see `cr-ops/README.md`, "Player reports (S3 attachments)").
+- **cr-api:** new server-only `Feedback` domain, migration `M23001` (`feedback_report`, `feedback_response`, `feedback_settings`). `POST /api/v1/feedback/reports` and `GET /api/v1/feedback/reports/allowance`; admin routes under `/api/v1/admin/feedback`. Account from the token; a named trainer kept only if the account owns it. Limits counted from the database and edited in Studio (5 open per account, 0 pauses; 500 reports a day; 400 attachment MB a day) plus 10 submits an hour per IP. Attachments in `none` (default), `disk` or `s3` storage, streamed to admins (no presigned URLs). Audit kinds 25 to 28.
+- **cr-api-unity:** System tab → "Report a problem or idea": screenshot with the menu hidden (1280 px wide JPEG), session log ring (256 KB, scrubbed on send, content ids kept), diagnostics, consent ticks, limit / paused / no-connection messages.
+- **cr-admin-web:** Live Ops → Reports: status tabs, kind filter, detail with screenshot and log, internal notes, delete, Limits panel.
+- **Docs:** [Player Reports](?page=backend/33-player-reports), [Player Reports (game client)](?page=unity/53-player-reports), [Reports](?page=admin-web/12-reports).
+
 ## 2026-11-21 — Oaklet hatch: a hidden side quest, server-counted steps, take-item rewards (released in game build v0.2.24: cr-api #106, cr-api-unity #193, cr-admin-web #46)
 
 - **Why:** ship Oaklet as a surprise. The player finds an ordinary item under a large tree by the farm, carries it for 5000 steps, and it hatches into Oaklet. Built from generic blocks so a later forest can reuse them. Stacked on the quest-toggles PRs (#105, #192, #45), so it is a side quest the area and per-quest switches apply to.

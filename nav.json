@@ -60,6 +60,11 @@
     "path": "admin-web/11-world-map-editor"
   },
   {
+    "section": "Admin Web",
+    "title": "Reports",
+    "path": "admin-web/12-reports"
+  },
+  {
     "section": "Backend",
     "title": "Backend Architecture",
     "path": "backend/01-architecture"
@@ -218,6 +223,11 @@
     "section": "Backend",
     "title": "Gameplay Analytics",
     "path": "backend/32-analytics"
+  },
+  {
+    "section": "Backend",
+    "title": "Player Reports",
+    "path": "backend/33-player-reports"
   },
   {
     "section": "Introduction",
@@ -523,5 +533,10 @@
     "section": "Unity",
     "title": "Hidden Quests and the Claim Reveal",
     "path": "unity/52-hidden-quests-and-claim-reveal"
+  },
+  {
+    "section": "Unity",
+    "title": "Player Reports (game client)",
+    "path": "unity/53-player-reports"
   }
 ]
