@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-12 — Player reports: replies to players (branches `feature/report-replies` in cr-api, cr-api-unity, cr-admin-web)
+
+- **Why:** the team can answer a report, and the player reads the answer in the game (and by email when the account has a proven address).
+- **Status:** built on the feature branches; not merged or deployed. Real SES delivery of the reply email is unverified, and nothing in the game client has been checked in Play mode.
+- **cr-api:** `visibleToPlayer: true` accepted on `POST /api/v1/admin/feedback/reports/{id}/responses` (any status). Player routes `GET /api/v1/feedback/reports/mine` and `POST /api/v1/feedback/reports/{id}/seen`. Unread is derived from `feedback_report.player_seen_at` (migration `M23002`, which also adds `feedback_response.emailed_at` and `email_outcome`). `EmailFeedbackReplyNotifier` emails only to a verified address: Auth `accounts.verified_email` (migration `M16011`), stamped by the email-code flow, read through `IAccountVerifiedEmailRepository`. Caps `Feedback:ReplyEmailsPerDay` (100) and the shared `Email:DailySendCap`, reserved before the send. New DTO fields `playerHasEmail`, `emailedAtUtc`, `emailOutcome`, `awaitingPlayerRead`.
+- **cr-api-unity:** System tab → My reports (list, replies, "N new" tag, seen intent on opening an unread report), a once-per-session "The team replied" HUD notice on world entry, no automatic calls in an offline world.
+- **cr-admin-web:** Add internal note / Reply to player with a confirm step, chips for note vs reply and the email outcome, "Awaiting read" in the list and "Not read yet" on the newest reply.
+- **Docs:** [Player Reports, Replies to players](?page=backend/33-player-reports#replies-to-players), [Player Reports (game client), My reports](?page=unity/53-player-reports#my-reports), [Reports, Notes and replies](?page=admin-web/12-reports#notes-and-replies), [Auth and Accounts](?page=backend/06-auth-and-accounts).
+
 ## 2026-12-11 — Player reports: bug reports and ideas from the game, triaged in Studio (branches `feature/player-reports` in cr-api, cr-api-unity, cr-admin-web)
 
 - **Why:** players can tell the team about a bug or an idea from inside the game, with a screenshot and the session log, and operators can read and triage them in Studio.

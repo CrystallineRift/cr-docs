@@ -1,6 +1,6 @@
 # Player Reports
 
-> Status: built 2026-12-11 on `feature/player-reports` in cr-api, cr-api-unity and cr-admin-web; not merged or deployed yet. Design: `CR/docs/specs/2026-12-10-player-reports-design.md`. Game client: [Player Reports (game client)](?page=unity/53-player-reports). Studio: [Reports](?page=admin-web/12-reports).
+> Status: built 2026-12-11 on `feature/player-reports` in cr-api, cr-api-unity and cr-admin-web; not merged or deployed yet. Replies to players (this page's "Replies to players" section) built 2026-12-12 on `feature/report-replies` in the same three repos; not merged or deployed. Design: `CR/docs/specs/2026-12-10-player-reports-design.md`. Game client: [Player Reports (game client)](?page=unity/53-player-reports). Studio: [Reports](?page=admin-web/12-reports).
 
 A player report is a bug report, an idea or another note that a player sends from the game. It holds the player's text, a few facts about the running game (diagnostics) and, optionally, a screenshot and this session's game log. Operators read and triage reports in Studio under **Live Ops → Reports**.
 
@@ -38,11 +38,12 @@ Migration `M23001CreateFeedbackTables`. All three tables use soft deletes (`dele
 | `screenshot_key`, `screenshot_bytes` | varchar(200) / int, null | Store key and size of the JPEG |
 | `log_key`, `log_bytes` | varchar(200) / int, null | Store key and gzipped size of the log |
 | `created_at`, `updated_at` | timestamp | UTC |
+| `player_seen_at` | timestamp, null | The `created_at` of the newest reply the player has seen (migration `M23002`) |
 | `deleted` | boolean | |
 
 Indexes: unique `code`; `(status, created_at)`; `(account_id, created_at)`.
 
-`feedback_response` holds operator notes on a report.
+`feedback_response` holds operator responses on a report: internal notes and replies to the player.
 
 | Column | Type | Notes |
 |---|---|---|
@@ -50,8 +51,10 @@ Indexes: unique `code`; `(status, created_at)`; `(account_id, created_at)`.
 | `report_id` | uuid | Indexed |
 | `author_account_id` | uuid | The admin who wrote it |
 | `body` | varchar(4000) | |
-| `visible_to_player` | boolean | Always `false` in v1 (internal note) |
+| `visible_to_player` | boolean | `false` = internal note, `true` = reply the player can read |
 | `created_at` | timestamp | |
+| `emailed_at` | timestamp, null | Set when the reply email was reserved, sent, or timed out (migration `M23002`); counts toward the email caps |
+| `email_outcome` | varchar(20), null | `sending`, `sent`, `no_address`, `not_configured`, `cap_reached` or `failed`; null for internal notes (migration `M23002`) |
 | `deleted` | boolean | |
 
 `feedback_settings` has one live row, seeded by the migration with the defaults.
@@ -121,6 +124,8 @@ Bearer token, policy `RequirePlayer`.
 |---|---|---|
 | `POST /api/v1/feedback/reports` | JSON body below, at most 1.5 MB | 201 `{ id, code, screenshotStored, logStored }` |
 | `GET /api/v1/feedback/reports/allowance` (rate limit `PlayerIntent`, per account) | | 200 `{ canSubmit, openCount, maxOpen, reason }`; `reason` is null, `open_report_limit` or `reports_paused` |
+| `GET /api/v1/feedback/reports/mine` (rate limit `PlayerIntent`) | | 200 MyReports (see "Replies to players"); 401 |
+| `POST /api/v1/feedback/reports/{id}/seen` (rate limit `PlayerIntent`) | `{ "lastReplyId": "<reply id>" }` | 204; 400 when `lastReplyId` is missing or empty; 401; 404 when the report is not the caller's live report or the reply is not one of its live visible replies |
 
 POST body (camelCase). Every field after `description` is optional.
 
@@ -171,7 +176,7 @@ Policy `RequireAdmin`, under `/api/v1/admin/feedback`.
 | `GET /reports?status=&kind=&limit=&offset=` | `status` new / open / closed, `kind` bug / feature / other; `limit` default 50, 1 to 200 | 200 `{ total, countsByStatus: { new, open, closed }, items: [ReportSummary] }`, newest first; 400 for an unknown status or kind |
 | `GET /reports/{id}` | | 200 ReportDetail; 404 |
 | `PATCH /reports/{id}` | `{ "status": "new" \| "open" \| "closed" }` | 200 ReportDetail; 400; 404 |
-| `POST /reports/{id}/responses` | `{ "body": "...", "visibleToPlayer": false }`, body 1 to 4000 characters | 200 ReportDetail; 400 (also when `visibleToPlayer` is true); 404 |
+| `POST /reports/{id}/responses` | `{ "body": "...", "visibleToPlayer": false }`, body 1 to 4000 characters. `false` is an internal note, `true` a reply to the player (any status). | 200 ReportDetail; 400; 404 |
 | `GET /reports/{id}/screenshot` | | 200 `image/jpeg`; 404 when none, deleted or expired |
 | `GET /reports/{id}/log` | | 200 `text/plain; charset=utf-8` (gunzipped, read up to 5 MB); 404 when none or expired |
 | `DELETE /reports/{id}` | | 204; 404 |
@@ -182,17 +187,70 @@ The screenshot and log answers carry `Content-Disposition: attachment; filename=
 
 | Shape | Fields |
 |---|---|
-| ReportSummary | `id, code, kind, summary, status, clientVersion, platform, playMode, accountId, accountName, trainerId, trainerName, accountFlagged, hasScreenshot, hasLog, responseCount, createdAtUtc, updatedAtUtc` |
-| ReportDetail | ReportSummary plus `description, diagnostics, screenshotBytes, logBytes, responses: [ { id, authorAccountId, body, visibleToPlayer, createdAtUtc } ]` |
+| ReportSummary | `id, code, kind, summary, status, clientVersion, platform, playMode, accountId, accountName, trainerId, trainerName, accountFlagged, hasScreenshot, hasLog, responseCount, awaitingPlayerRead, createdAtUtc, updatedAtUtc` |
+| ReportDetail | ReportSummary plus `description, diagnostics, screenshotBytes, logBytes, playerHasEmail, responses: [ { id, authorAccountId, body, visibleToPlayer, createdAtUtc, emailedAtUtc, emailOutcome } ]` |
 | Settings | `maxOpenPerAccount, maxReportsPerDay, maxAttachmentMbPerDay, updatedAtUtc, updatedByName` |
+
+`awaitingPlayerRead` is true when the newest player-visible reply is later than `player_seen_at` (or the player has seen none). `playerHasEmail` is true when the reporter's account has a verified email and mail is configured, so a reply would also be emailed; the address itself is never returned. `emailOutcome` is null for internal notes.
 
 `accountFlagged` is true when the account is under an active shadow ban. `trainerName` is read from the trainer repository. `accountName` and `updatedByName` are in the shape but the server does not fill them yet (an account has no display name, and its email is kept off the list).
 
 Delete soft-deletes the report and deletes its screenshot and log from the store. A failed object delete is logged; the report stays deleted.
 
+## Replies to players
+
+An operator response with `visibleToPlayer: true` is a reply the player can read in the game (System → My reports) and, when the account has a verified email, also by email. It is accepted for a report in any status. `visibleToPlayer: false` stays an internal note that the player never sees.
+
+### Unread
+
+Unread is derived, not stored as a flag. A report is unread when its newest live visible reply was created later than `feedback_report.player_seen_at`, or the player has never seen a reply (`FeedbackReadExtensions.IsAwaitingPlayerRead`). Studio shows the same value as `awaitingPlayerRead`.
+
+The seen route is an intent: the client names the newest reply it showed, and the server copies that reply's stored `created_at` into `player_seen_at`. The update keeps the later of the saved value and the reply's time, so it never moves backwards, and ownership (`account_id` from the token) is in the `WHERE`.
+
+### MyReports shape
+
+`GET /api/v1/feedback/reports/mine` returns the caller's 20 newest live reports (`PlayerReportService.MineLimit`), newest first:
+
+```json
+{
+  "unreadCount": 1,
+  "items": [
+    {
+      "id": "<report id>", "code": "R-7K3F9Q", "kind": "bug", "summary": "...", "description": "...",
+      "status": "open", "createdAtUtc": "2026-12-12T10:00:00Z", "unread": true,
+      "replies": [ { "id": "<reply id>", "body": "...", "createdAtUtc": "2026-12-12T11:00:00Z" } ]
+    }
+  ]
+}
+```
+
+Only player-visible replies are included. Internal notes, the author's account id and the email outcome never reach the player.
+
+### Reply email
+
+`IFeedbackReplyNotifier` sends the email. The domain default is `NoFeedbackReplyNotifier` (in-game only, outcome `not_configured`). `AddFeedbackReplyEmail` in `CR.Feedback.Service.REST` replaces it with `EmailFeedbackReplyNotifier` (call it after `AddFeedbackDomainServices`; the AIO `Program.cs` does).
+
+- **Verified address only.** The email goes to the account's verified address from `IAccountVerifiedEmailRepository.GetVerifiedEmailAsync`, never to an address from a request. An account email can be set without proof (for example on Studio/operator paths), so `accounts.email` alone is not enough. An address counts as verified only while `LOWER(email) = LOWER(verified_email)`; see [Auth and Accounts](?page=backend/06-auth-and-accounts).
+- **Reservation before send.** When a visible reply is saved, its row is written with `emailed_at` = now and `email_outcome = sending`, so concurrent replies count each other against the caps. The outcome replaces `sending` when the notifier returns. `sent` keeps `emailed_at`; a timeout (10 s, `FeedbackAdminService.DefaultReplyEmailTimeout`) records `failed` and keeps `emailed_at` (SES may have accepted it); other outcomes clear it. Recording the outcome is retried once; if it still fails the row stays `sending` and keeps counting.
+- **Caps.** Replies emailed in the last 24 hours may not exceed `Feedback:ReplyEmailsPerDay` (default 100). Sign-in codes sent plus replies emailed in the last 24 hours may not exceed the shared `Email:DailySendCap`, so replies cannot use up the budget for sign-in codes. Over either cap the outcome is `cap_reached` and a warning is logged.
+- **Best effort.** The email never fails the reply. Any exception is `failed`.
+- **Content.** Subject "Reply to your Crystalline Rift report <code>". The body has our own text, the report code and date, and the operator's reply, rendered through `EmailLayout`. No player-written text (summary or description) is included.
+- **Privacy.** The address is never logged, audited or returned. Error logs carry the exception type only, since a message can echo the recipient.
+
+| Outcome | Meaning |
+|---|---|
+| `sending` | Reserved, the send is in flight (or recording the result failed) |
+| `sent` | Handed to the mail sender |
+| `no_address` | The account has no verified email; the reply is in-game only |
+| `not_configured` | No mail sender (or the in-game-only notifier); in-game only |
+| `cap_reached` | A daily cap was reached; in-game only |
+| `failed` | The send threw or timed out |
+
+Real SES delivery of the reply email has not been tested; the tests use a fake sender.
+
 ## Adding a route
 
-Every feedback route has a row in the route policy manifest, `Convenience/CR.Api.IntegrationTests/RoutePolicyCoverageTests.cs`. A new route needs a row there or that test fails.
+Every feedback route has a row in the route policy manifest, `Convenience/CR.Api.IntegrationTests/RoutePolicyCoverageTests.cs`. A new route needs a row there or that test fails. The player routes `GET /reports/mine` and `POST /reports/{id}/seen` are `Player` / `Account` rows (the token's own reports only; another account's id is 404). `POST /reports/{id}/seen` also has an exemption row in `IdempotencyKeyHttpTests.cs`: it is a read marker, not game state, and a replay can never move it backwards.
 
 ## Audit
 
@@ -201,7 +259,7 @@ Every admin write records an admin action (Moderation's audit log), with the rep
 | Kind | Value | Recorded on |
 |---|---|---|
 | `FeedbackStatus` | 25 | Status change (before and after) |
-| `FeedbackReply` | 26 | Internal note added |
+| `FeedbackReply` | 26 | Internal note added, or reply sent to player (metadata carries `visibleToPlayer` and `emailOutcome`, never the address) |
 | `FeedbackDelete` | 27 | Report deleted |
 | `FeedbackSettings` | 28 | Limits changed (before and after) |
 
@@ -211,7 +269,7 @@ Every admin write records an admin action (Moderation's audit log), with the rep
 
 ## Not in v1
 
-- Player-visible replies and an in-game "My reports" list (the server refuses `visibleToPlayer: true`).
+- Player replies back to the team (the player sends a new report instead).
 - A global hotkey or gamepad chord.
 - A title-screen entry (there is no token there).
 - The previous session's log, for "it crashed last time" reports.
