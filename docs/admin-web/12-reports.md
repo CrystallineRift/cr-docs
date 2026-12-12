@@ -2,7 +2,7 @@
 
 > Status: built 2026-12-11 on `feature/player-reports` (cr-admin-web, with cr-api and cr-api-unity); not merged yet. Server side: [Player Reports](?page=backend/33-player-reports). Game side: [Player Reports (game client)](?page=unity/53-player-reports).
 
-**Live Ops → Reports** (`/live/reports`, admin scope) is where operators read the bug reports and ideas that players send from the game's System tab. Reports contain screenshots and logs, which are player data, so the page and its routes are admin only.
+**Live Ops → Reports** (`/live/reports`, admin scope) is where operators read the bug reports and ideas that players send from the game's System tab (Feedback card, **Report** button). Reports contain screenshots and logs, which are player data, so the page and its routes are admin only.
 
 ## The list
 
@@ -29,7 +29,7 @@ Every status change, note, delete and limits change is written to the audit log 
 
 ## Limits
 
-The **Limits** panel at the top of the page holds three numbers. They are stored in the database and take effect on the next report, with no deploy. Each accepts 0 to 100000.
+The **Limits** panel at the top of the page holds three numbers. They are stored in the database and take effect on the next report, with no deploy. Each accepts 0 to 100000, and all three are saved together. The daily caps also count reports deleted that day.
 
 | Field | Default | What it does |
 |---|---|---|

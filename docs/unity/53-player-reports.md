@@ -6,7 +6,7 @@ The game lets a player send a bug report, an idea or another note to the team. T
 
 ## Where the player finds it
 
-**System tab → Feedback → "Report a problem or idea"**. The hint under the button reads: "Tell us about a bug or share an idea. A screenshot and this session's game log can be included." If no `IPlayerReportClient` is bound, the button is disabled and a warning is logged.
+**System tab → Feedback card**: a "Report a problem or idea" label with a compact **Report** button. The hint reads: "Tell us about a bug or share an idea. A screenshot and this session's game log can be included." If no `IPlayerReportClient` is bound, the button is disabled and a warning is logged.
 
 The form works in an offline world too, as long as the device has a network connection and an account token: the report is about the client, not about game state.
 
@@ -15,25 +15,25 @@ The form works in an offline world too, as long as the device has a network conn
 `PlayerReportFlow` runs one report:
 
 1. The menu is hidden so it is not in the picture.
-2. The frame is captured (`UnityScreenshotSource`): at end of frame, `ScreenCapture.CaptureScreenshotAsTexture()`, downscaled to at most 1280 px wide (aspect kept, never upscaled, even width and height, see `ScreenshotFit`), encoded as JPEG quality 80. If that is over 525 KB it tries quality 60, and drops the screenshot if it is still too big. A failed capture is logged and the report goes without a screenshot.
+2. The frame is captured (`UnityScreenshotSource`): at end of frame, `ScreenCapture.CaptureScreenshotAsTexture()`, downscaled to fit 1280 px wide and 4096 px high (aspect kept, never upscaled, even width and height, see `ScreenshotFit`), encoded as JPEG quality 80. If that is over 525 KB it tries quality 60, and drops the screenshot if it is still too big. A failed capture is logged and the report goes without a screenshot.
 3. The form opens with a thumbnail of the screenshot.
 4. The client asks the server for the allowance (`GET /api/v1/feedback/reports/allowance`). If the player is at the open-report limit, or reports are paused, the form says so ("You have {open} of {max} reports still open." or "Reports are paused for now. Please try again later.") and Send is disabled. If the server cannot be asked, Send stays on and the send decides.
 
 ## The form
 
-`PlayerReportFormView` is a UI Toolkit modal (layout `Resources/UI/PlayerReportForm`, its own GameObject and UIDocument at scene root on the modal panel, destroyed on close). It uses the `CrTheme` tokens and localized text (`PlayerReportText`, keys `ui.report.*`). It works with a controller: A on a text field opens the Steam keyboard (or the built-in overlay), B or Escape leaves a field first and cancels from anywhere else.
+`PlayerReportFormView` is a UI Toolkit modal (layout `Resources/UI/PlayerReportForm`, its own GameObject and UIDocument at scene root on the modal panel, destroyed on close). It uses the `CrTheme` tokens and localized text (`PlayerReportText`, keys `ui.report.*`). It works with a controller: A on a text field opens the Steam keyboard (or the built-in overlay). The first B or Escape leaves a text field; the next cancels. Cancel is disabled while sending.
 
 | Control | Notes |
 |---|---|
 | Kind | Bug, Idea or Other (Idea is sent as `feature`). Default Bug. |
 | Summary | 1 to 120 characters, with a counter |
 | Description | 1 to 4000 characters, with a counter |
-| Include screenshot | Ticked by default. The row is hidden when no screenshot was captured. |
+| Include screenshot | Ticked by default, stacked under the thumbnail. The row is hidden when no screenshot was captured. |
 | Include game log | Ticked by default |
-| What is sent | "Sends your text, the screenshot and this session's game log (personal details removed) to the Crystalline Rift team." |
+| What is sent | Follows the two ticks (four variants, `ui.report.what_is_sent.*`). With both ticked: "Sends your text, the screenshot, this session's game log (personal details removed) and device details (version, graphics card, where you are in the game) to the Crystalline Rift team." |
 | Send / Cancel | |
 
-On success the form closes and a toast shows "Report sent — R-XXXXXX". On failure the form stays open with the text kept, and the player can press Send again.
+On success the form closes and a toast shows "Report sent — R-XXXXXX". On failure the form stays open with the text kept, and the player can press Send again. A send that finishes after the form was torn down still raises the notice.
 
 | Situation | Message |
 |---|---|
@@ -48,9 +48,9 @@ On success the form closes and a toast shows "Report sent — R-XXXXXX". On fail
 
 ## The session log
 
-`PlayerReportLogCapture` is bound NonLazy so it starts at boot. It listens to `Application.logMessageReceivedThreaded` and keeps lines in a `LogRing`: the newest lines up to 256 KB (UTF-8), each formatted `[HH:mm:ss.fff][Level] message`. Errors, exceptions and asserts keep their first 6 stack lines. The ring holds raw text in memory only.
+`PlayerReportLogCapture` is bound NonLazy and subscribes in its constructor, so it covers boot. It listens to `Application.logMessageReceivedThreaded` and keeps lines in a `LogRing`: the newest lines up to 256 KB (UTF-8), each formatted `[HH:mm:ss.fff][Level] message`. Errors, exceptions and asserts keep their first 6 stack lines. The ring holds raw text in memory only.
 
-When a report is sent with the log ticked, `PlayerReportLog.Build` scrubs each line with `ReportText.Scrub` and keeps the newest lines that fit in 384 KB.
+When a report is sent with the log ticked, `PlayerReportLog.Build` runs off the main thread at send time: it scrubs each line with `ReportText.Scrub` and keeps the newest lines that fit in 384 KB.
 
 Scrub rules (`ReportText`):
 
@@ -63,7 +63,7 @@ Scrub rules (`ReportText`):
 | Email addresses | `[email]` |
 | User folder names in Windows, macOS and Linux paths | `[user]` |
 
-GUIDs are kept on purpose: content ids are what make a log useful. This differs from the analytics `TelemetryText` rules, which remove GUIDs.
+Every pattern has a 50 ms match timeout; a line that still runs out of time is replaced whole by `[unscrubbable line]`. GUIDs are kept on purpose: content ids are what make a log useful. This differs from the analytics `TelemetryText` rules, which remove GUIDs.
 
 ## Diagnostics
 
@@ -106,6 +106,10 @@ container.Bind<IPlayerReportClient>().To<PlayerReportClientUnityHttp>().AsSingle
 ```
 
 The client needs `ICRLogger`, `IGameConfiguration` and `ITokenManager`. The diagnostics dependencies are all optional.
+
+## Verified
+
+Checked in Editor Play mode on 2026-12-11 in an offline world: the System-tab row, the form, the capture without the menu, a failed send keeping the text, and Cancel returning to the System tab. Not yet verified: a successful send end to end, and the controller / Steam Deck keyboard.
 
 ## How to test
 

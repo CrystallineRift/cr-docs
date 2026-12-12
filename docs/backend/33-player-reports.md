@@ -91,11 +91,11 @@ reports/<yyyy>/<mm>/<report id>/screenshot.jpg
 reports/<yyyy>/<mm>/<report id>/log.txt.gz
 ```
 
-The bucket is private: Block Public Access on, SSE-S3, no CloudFront, no CORS. A lifecycle rule expires objects under `reports/` after 180 days. The IAM user `cr-api-feedback` may only put, get and delete under `reports/`. Setup steps are in `cr-ops/README.md`, section "Player reports (S3 attachments)".
+The bucket is private: Block Public Access on, SSE-S3, no CloudFront, no CORS. A lifecycle rule expires objects under `reports/` after 180 days. The IAM user `cr-api-feedback` may put, get and delete under `reports/`, and list the bucket (`s3:ListBucket`, so a missing key reads as not found). Setup steps are in `cr-ops/README.md`, section "Player reports (S3 attachments)".
 
 Studio never gets a store URL. The admin routes read the object and stream the bytes to the admin caller. There are no presigned URLs.
 
-Storing an attachment is best effort. If a put fails, the error is logged and the report is kept without that file.
+Storing an attachment is best effort. If a put fails, or recording the keys fails (the stored objects are then removed), the error is logged and the report is kept without that file: the answer is still 201 with `screenshotStored` / `logStored` false.
 
 ## Limits
 
@@ -103,11 +103,11 @@ Storing an attachment is best effort. If a put fails, the error is logged and th
 |---|---|---|---|
 | Open reports per account | 5 | Studio, Live Ops → Reports → Limits | Counts reports with status `new` or `open`, all kinds together. At the limit the POST answers 409 `open_report_limit`. Closing a report frees a slot. |
 | Open reports per account = 0 | | same | Pauses all new reports: 503 `reports_paused` |
-| Reports per day (all players) | 500 | same | Counted from the start of the UTC day. At the cap the POST answers 503 `reports_paused` and a warning is logged. |
-| Attachment MB per day (all players) | 400 | same | Stored attachment bytes since the start of the UTC day. Once reached, reports are still accepted but their screenshot and log are dropped (a warning is logged). |
+| Reports per day (all players) | 500 | same | Counted from the start of the UTC day, including reports deleted that day. At the cap the POST answers 503 `reports_paused` and a warning is logged. |
+| Attachment MB per day (all players) | 400 | same | Stored attachment bytes since the start of the UTC day, including reports deleted that day. Once reached, reports are still accepted but their screenshot and log are dropped (a warning is logged). |
 | Submits per IP | 10 per hour | `RateLimits:FeedbackSubmitPerHour` | Fixed-window policy `cr-feedback-submit` on the POST; 429 when exceeded |
 
-The first four are counted from the database and read from `feedback_settings`, so they survive a deploy and change without one. Each setting accepts 0 to 100000.
+The open limit is checked before the insert and again after it: when two submits race past the check, the newer report is withdrawn (soft-deleted, nothing stored) and answers 409. The first four are counted from the database and read from `feedback_settings`, so they survive a deploy and change without one. Each setting accepts 0 to 100000.
 
 Reports from shadow-banned accounts are accepted and flagged in the Studio list.
 
@@ -120,7 +120,7 @@ Bearer token, policy `RequirePlayer`.
 | Route | Request | Response |
 |---|---|---|
 | `POST /api/v1/feedback/reports` | JSON body below, at most 1.5 MB | 201 `{ id, code, screenshotStored, logStored }` |
-| `GET /api/v1/feedback/reports/allowance` | | 200 `{ canSubmit, openCount, maxOpen, reason }`; `reason` is null, `open_report_limit` or `reports_paused` |
+| `GET /api/v1/feedback/reports/allowance` (rate limit `PlayerIntent`, per account) | | 200 `{ canSubmit, openCount, maxOpen, reason }`; `reason` is null, `open_report_limit` or `reports_paused` |
 
 POST body (camelCase). Every field after `description` is optional.
 
@@ -176,9 +176,9 @@ Policy `RequireAdmin`, under `/api/v1/admin/feedback`.
 | `GET /reports/{id}/log` | | 200 `text/plain; charset=utf-8` (gunzipped, read up to 5 MB); 404 when none or expired |
 | `DELETE /reports/{id}` | | 204; 404 |
 | `GET /settings` | | 200 Settings |
-| `PUT /settings` | `{ maxOpenPerAccount, maxReportsPerDay, maxAttachmentMbPerDay }`, each 0 to 100000 | 200 Settings; 400 |
+| `PUT /settings` | `UpdateFeedbackSettingsRequest` `{ maxOpenPerAccount, maxReportsPerDay, maxAttachmentMbPerDay }`; all three required, each 0 to 100000. Upserts the settings row. | 200 Settings; 400 |
 
-The screenshot and log answers carry `Content-Disposition: attachment; filename="<code>.jpg"` (or `<code>.log.txt`) and `X-Content-Type-Options: nosniff`.
+The screenshot and log answers carry `Content-Disposition: attachment; filename="<code>.jpg"` (or `<code>.log.txt`) `X-Content-Type-Options: nosniff` and `Cache-Control: no-store`. A missing or expired object (including S3 AccessDenied on a missing key) answers 404.
 
 | Shape | Fields |
 |---|---|
@@ -190,9 +190,13 @@ The screenshot and log answers carry `Content-Disposition: attachment; filename=
 
 Delete soft-deletes the report and deletes its screenshot and log from the store. A failed object delete is logged; the report stays deleted.
 
+## Adding a route
+
+Every feedback route has a row in the route policy manifest, `Convenience/CR.Api.IntegrationTests/RoutePolicyCoverageTests.cs`. A new route needs a row there or that test fails.
+
 ## Audit
 
-Every admin write records an admin action (Moderation's audit log), with the report id and code in `Metadata`.
+Every admin write records an admin action (Moderation's audit log), with the report id and code in `Metadata`. A failed audit write is logged and does not fail the change.
 
 | Kind | Value | Recorded on |
 |---|---|---|
