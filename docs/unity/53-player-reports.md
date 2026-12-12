@@ -1,6 +1,6 @@
 # Player Reports (game client)
 
-> Status: built 2026-12-11 on `feature/player-reports` (cr-api-unity, with cr-api and cr-admin-web); not merged yet. My reports (replies from the team) built 2026-12-12 on `feature/report-replies` (cr-api-unity, with cr-api and cr-admin-web); not merged, and a review-fix commit was still landing when this was written. Server side: [Player Reports](?page=backend/33-player-reports). Studio: [Reports](?page=admin-web/12-reports).
+> Status: built 2026-12-11 on `feature/player-reports` (cr-api-unity, with cr-api and cr-admin-web); not merged yet. My reports (replies from the team) built 2026-12-12 on `feature/report-replies` (cr-api-unity, with cr-api and cr-admin-web); not merged. Server side: [Player Reports](?page=backend/33-player-reports). Studio: [Reports](?page=admin-web/12-reports).
 
 The game lets a player send a bug report, an idea or another note to the team. The client only sends the player's text and its own observations (an intent). The server decides whether the report is accepted and answers with a report code.
 
@@ -52,7 +52,7 @@ The team can reply to a report. The player reads replies in the game; the server
 
 **Where:** System tab → Feedback card, a "My reports" row with a **View** button and a "{count} new" tag (hidden at 0). If no `IPlayerReportClient` is bound, View is disabled.
 
-**The view** (`PlayerReportsView`, layout `Resources/UI/PlayerReportsView`, UI Toolkit modal at scene root like the form). View hides the menu; Close shows it again on the System tab. The left column lists the player's 20 newest reports (code, kind, status, date; "New reply" on unread ones). The right column shows the selected report: "You wrote" with the player's text, then the team's replies signed "Crystalline Rift team" with the date, or "No reply yet.".
+**The view** (`PlayerReportsView`, layout `Resources/UI/PlayerReportsView`, UI Toolkit modal at scene root like the form). View hides the menu; Close shows it again on the System tab. The left column lists the player's 20 newest reports (code, kind, status, date; "New reply" on unread ones). Until one is chosen the right column says "Choose a report to read it."; then it shows the selected report: "You wrote" with the player's text, then the team's replies signed "Crystalline Rift team · {date}", or "No reply yet.". Dates use the system culture's short date, in local time.
 
 | State | Text |
 |---|---|
@@ -61,15 +61,15 @@ The team can reply to a report. The player reads replies in the game; the server
 | Offline (server not reached) | "Can't reach the server right now. Try again when you're connected." |
 | Ready | The list |
 
-**Seen intent.** Selecting an unread report clears its tag and lowers the count locally, then sends `POST /api/v1/feedback/reports/{id}/seen` with the id of the newest reply shown (`PlayerReportSeenAsk`). It is sent once and never retried; a failure is logged and the server keeps the report unread for next time. The client never reports a read state for replies it did not show.
+**Seen intent.** Selecting an unread report clears its tag and lowers the count locally, then sends `POST /api/v1/feedback/reports/{id}/seen` with `{ lastReplyId }`, the id of the newest reply shown (`PlayerReportSeenAsk`). It is sent once and never retried; a failure is logged and the server keeps the report unread for next time. When the System tab refetches the "N new" count, it first waits for a seen call still in flight, so the tag does not show the pre-seen value. The client never reports a read state for replies it did not show.
 
-**HUD notice.** On world entry (not the title; a restored session is not entry), the client asks the server once per session and shows one toast, "The team replied to your report. See System → My reports.", when the unread count is above 0. Later entries in the same session ask nothing. `PlayerReportReplyNoticeGate` holds the once-per-session rule; a check that got no answer may be tried again on the next entry.
+**HUD notice.** On world entry (Overworld, never the title; a restored session is not entry), the client asks the server once and shows one toast, "The team replied to your report. See System → My reports.", when the unread count is above 0. The check runs once per trainer entry: returning to the title resets it, battles and other returns to the Overworld ask nothing, and a check that got no answer is freed so the next entry tries again. It also runs when the menu window initialises with the world already up. `PlayerReportReplyNoticeGate` holds the rule; `PlayerReportsUnreadSource` runs the check and the tag count.
 
-**Offline play.** In an offline world the client makes no automatic server calls for My reports: no notice check and no tag refresh. View still works on demand when the device has a connection and a token, and shows the offline message when it does not.
+**Network.** Every call of `PlayerReportClientUnityHttp` (allowance, send, My reports, seen) is one quiet attempt (`HttpRetryExecutor.SingleAttempt`): no retries and no retry warnings on a dead network. The reads are asked again the next time the player opens the screen.
 
-**Controller.** Each report in the list is a focusable item. A on an item enters the detail; the detail's blocks take focus so the right stick or D-pad scrolls it; B leaves the detail, and B again (or Escape) closes the view.
+**Offline play.** In an offline world (`IsPlayingOnline` false) the client makes no automatic server calls for My reports: no notice check and no tag refresh. View still works on demand when the device has a connection and a token, and shows the offline message when it does not.
 
-Nothing in My reports has been checked in Play mode yet.
+**Controller.** Both columns are `FocusScrollView`s. Each report in the list is a focusable item; A on an item enters the detail, whose text and reply blocks are focusable so the pad scrolls through them; B leaves the detail, and B again (or Escape) closes the view.
 
 ## The session log
 
@@ -122,6 +122,7 @@ Every pattern has a 50 ms match timeout; a line that still runs out of time is r
 | `PlayerReportMine`, `PlayerReportMineItem`, `PlayerReportReply`, `PlayerReportSeenRequest`, `PlayerReportStatus` (+ extensions) | `Core/Data/Logic/Reports` | My reports wire types |
 | `PlayerReportsViewLogic`, `PlayerReportsViewState`, `PlayerReportRow`, `PlayerReportReplyRow`, `PlayerReportSeenAsk`, `PlayerReportReplyNoticeGate` | `UI/Logic/Reports` | My reports state, the seen intent, the once-per-session notice rule |
 | `PlayerReportsFlow`, `PlayerReportsView`, `PlayerReportsPanel`, `PlayerReportsMenuEntry`, `IPlayerReportsView` | `UI/Reports` | My reports flow, modal, layout, System-tab row |
+| `PlayerReportsUnreadSource` | `UI/Reports` | Online-only tag count (waits for a pending seen call) and the world-entry check |
 
 `IPlayerReportClient` gained `GetMineAsync` (null when the server could not be asked or refused) and `MarkSeenAsync` (false on any failure, 404 included). Neither throws.
 
@@ -139,7 +140,7 @@ The client needs `ICRLogger`, `IGameConfiguration` and `ITokenManager`. The diag
 
 ## Verified
 
-Checked in Editor Play mode on 2026-12-11 in an offline world: the System-tab row, the form, the capture without the menu, a failed send keeping the text, and Cancel returning to the System tab. Not yet verified: a successful send end to end, and the controller / Steam Deck keyboard. My reports, the reply notice and the reply email have not been checked in Play mode or against a live server.
+Checked in Editor Play mode on 2026-12-11 in an offline world: the System-tab row, the form, the capture without the menu, a failed send keeping the text, and Cancel returning to the System tab. Not yet verified: a successful send end to end, and the controller / Steam Deck keyboard. My reports was checked in Editor Play mode on 2026-12-12 with a stand-in client and sample data: the System-tab row and tag, the list, the detail, the tag clearing on select, and Close returning to the System tab. Not verified: against a real server, the world-entry notice, and the controller / Steam Deck.
 
 ## How to test
 
