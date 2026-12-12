@@ -3206,12 +3206,17 @@
       "cr-api": [
         "Feedback/**/*.cs",
         "Auth/CR.Auth.Service.REST/Security/RateLimitPolicies.cs",
-        "Moderation/CR.Moderation.Model.REST/AdminActionKind.cs"
+        "Moderation/CR.Moderation.Model.REST/AdminActionKind.cs",
+        "Auth/CR.Auth.Data*/**/*VerifiedEmail*.cs",
+        "Auth/CR.Auth.Data.Migration/M16011*.cs",
+        "Auth/CR.Auth.Service.REST/Services/EmailLinkService.cs",
+        "Convenience/CR.Api.IntegrationTests/RoutePolicyCoverageTests.cs",
+        "Convenience/CR.Api.IntegrationTests/IdempotencyKeyHttpTests.cs"
       ],
       "cr-data": [],
       "cr-admin-web": []
     },
-    "description": "Player reports server side: who decides what, feedback tables, attachment storage modes and keys, the database-counted limits, player and admin routes, validation, audit kinds, account merge, what is not in v1"
+    "description": "Player reports server side: who decides what, feedback tables, attachment storage modes and keys, the database-counted limits, player and admin routes, validation, replies to players (unread, My reports routes, reply email to verified addresses, caps, outcomes), audit kinds, account merge, what is not in v1"
   },
   "unity/53-player-reports": {
     "docPath": "docs/unity/53-player-reports.md",
@@ -3228,7 +3233,7 @@
       ],
       "cr-admin-web": []
     },
-    "description": "Game client of player reports: System tab entry, screenshot capture, session log ring and scrub, the form and its messages, diagnostics, classes, DI, EditMode tests"
+    "description": "Game client of player reports: System tab entry, screenshot capture, session log ring and scrub, the form and its messages, My reports view (unread tag, seen intent, reply notice, offline rule, controller), diagnostics, classes, DI, EditMode tests"
   },
   "admin-web/12-reports": {
     "docPath": "docs/admin-web/12-reports.md",
@@ -3242,7 +3247,7 @@
         "src/lib/feedback/*.ts"
       ]
     },
-    "description": "Studio Live Ops > Reports: list, status tabs, detail, screenshot and log, internal notes, delete, the Limits panel"
+    "description": "Studio Live Ops > Reports: list, status tabs, Awaiting read, detail, screenshot and log, internal notes and replies to the player (confirm, chips, email vs in-game only), delete, the Limits panel"
   },
   "unity/52-hidden-quests-and-claim-reveal": {
     "docPath": "docs/unity/52-hidden-quests-and-claim-reveal.md",
