@@ -3200,6 +3200,50 @@
     },
     "description": "Gameplay analytics: what is recorded and who decides it, tables and retention, the IGameplayAnalytics seam, telemetry and admin routes, client stuck/error telemetry and its setting, the Studio page and heat map"
   },
+  "backend/33-player-reports": {
+    "docPath": "docs/backend/33-player-reports.md",
+    "repos": {
+      "cr-api": [
+        "Feedback/**/*.cs",
+        "Auth/CR.Auth.Service.REST/Security/RateLimitPolicies.cs",
+        "Moderation/CR.Moderation.Model.REST/AdminActionKind.cs"
+      ],
+      "cr-data": [],
+      "cr-admin-web": []
+    },
+    "description": "Player reports server side: who decides what, feedback tables, attachment storage modes and keys, the database-counted limits, player and admin routes, validation, audit kinds, account merge, what is not in v1"
+  },
+  "unity/53-player-reports": {
+    "docPath": "docs/unity/53-player-reports.md",
+    "repos": {
+      "cr-api": [],
+      "cr-data": [
+        "Assets/CR/Core/Reports/*.cs",
+        "Assets/CR/Core/Data/Logic/Reports/*.cs",
+        "Assets/CR/Core/DI/PlayerReportBindingsExtensions.cs",
+        "Assets/CR/UI/Reports/*.cs",
+        "Assets/CR/UI/Reports/Resources/UI/*",
+        "Assets/CR/UI/Logic/Reports/*.cs",
+        "Assets/CR/UI/Logic/Text/PlayerReportText.cs"
+      ],
+      "cr-admin-web": []
+    },
+    "description": "Game client of player reports: System tab entry, screenshot capture, session log ring and scrub, the form and its messages, diagnostics, classes, DI, EditMode tests"
+  },
+  "admin-web/12-reports": {
+    "docPath": "docs/admin-web/12-reports.md",
+    "repos": {
+      "cr-api": [],
+      "cr-data": [],
+      "cr-admin-web": [
+        "src/pages/live/ReportsPage.tsx",
+        "src/pages/live/reports/*.tsx",
+        "src/api/feedbackApi.ts",
+        "src/lib/feedback/*.ts"
+      ]
+    },
+    "description": "Studio Live Ops > Reports: list, status tabs, detail, screenshot and log, internal notes, delete, the Limits panel"
+  },
   "unity/52-hidden-quests-and-claim-reveal": {
     "docPath": "docs/unity/52-hidden-quests-and-claim-reveal.md",
     "repos": {
