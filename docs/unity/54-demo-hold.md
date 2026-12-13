@@ -1,6 +1,6 @@
 # Demo Hold (game client)
 
-> Status: built 2026-12-12 on `feature/demo-hold` (cr-api-unity #203, with cr-api #112 and cr-admin-web #53); not merged or deployed. Checked in Play in the Editor with the access answer forced to "demo" (offline world, no server): see [Play check](#play-check). Server side and rollout: [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags).
+> Status: merged 2026-12-13 (cr-api-unity #203, with cr-api #112 and cr-admin-web #53); game build v0.2.32. The hold ships off. Checked in Play in the Editor with the access answer forced to "demo" (offline world, no server): see [Play check](#play-check). Server side and rollout: [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags).
 
 When the server's demo hold is on, an account without full access plays the opening area and Act 1 only. The server decides who is held and refuses the main story past Act 1. The client only shows the edge: it turns a held player back at the border, leaves far wagon stops off the menu, plays a demo ending instead of the ride to Mirandale, and hides offline play. Nothing here grants, reports or refuses anything on its own.
 

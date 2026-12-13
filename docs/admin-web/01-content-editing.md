@@ -90,7 +90,7 @@ Admin-only page with the global **Roaming spawners** switch (flips every spawner
 
 ## Demo hold
 
-> Status: built 2026-12-12 on `feature/demo-hold` (cr-admin-web #53); not merged or deployed. Component tests only: the pages have not been opened against a live server yet. Server side: [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags).
+> Status: merged 2026-12-13 (cr-admin-web #53). Component tests only: the pages have not been opened against a live server yet. Server side: [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags).
 
 **System -> Accounts: Tags.** Each row shows its tags as chips in a **Tags** column, and has a **Tags** button. The dialog "Tags for <account>" lists the live tags with who granted each, when and why, and a **Remove** button per tag. Below it: a tag box, a `full-game` shortcut (shown when the account lacks it), and a required **Reason** ("Recorded in the admin action log beside your account"). **Add tag** and **Remove** stay disabled until a reason is typed and the tag list has loaded. If the tag list cannot be read, the dialog says so with a **Retry** button instead of showing "no tags". The tag is trimmed and lower-cased; a tag that is not 1 to 64 lower-case letters, digits, colons or hyphens shows an error and cannot be added.
 

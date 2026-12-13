@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-12 — Demo hold and account tags (cr-api #112, cr-api-unity #203, cr-admin-web #53; not merged)
+## 2026-12-12 — Demo hold and account tags (cr-api #112, cr-api-unity #203, cr-admin-web #53; merged 2026-12-13, game build v0.2.32, hold off)
 
 - **Why:** one build serves as the demo and the full game. A master switch holds accounts to the opening area and Act 1; the `full-game` tag lets one account through.
 - **Status:** built on the feature branches; not merged or deployed. The Play check is pending. Ships with the switch off.
