@@ -41,6 +41,8 @@ every registered screen (including the menu) and shows the target — so the men
 select; no manual hide is needed. (A separate `StartMenuController` prototype was removed in favor of reusing
 `MainMenuController`.)
 
+Demo hold (built 2026-12-12, not merged): Play Offline, and Continue into an offline last mode, show only when the device remembers full access from the server (always in the Editor and development builds). See [Demo Hold (game client)](?page=unity/54-demo-hold#when-offline-play-is-offered).
+
 ### Title screen look
 
 The menu is laid out like the hero of [crystallinerift.com](https://www.crystallinerift.com/): a "Counterspell

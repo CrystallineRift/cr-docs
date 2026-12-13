@@ -1016,6 +1016,11 @@ achievement-specific name because the UI rig references it by class name from a 
 renaming when someone is in the Editor anyway. Its achievement toasts now also show the unlock's point
 value (`"+{points} pts"`, hidden when 0/null) via a new `ToastRequest.Points` carried through to `ShowOne`.
 
+The presenter instantiates `AchievementToast.uxml` once and reuses it. That instance is made a passive layer over
+the whole panel (`AchievementToastPresenter.AsLayer`, class `.achievement-toast-layer`). Left as instantiated it is a
+zero-high box at the top of the panel: the top-centre slot still measured right, but the bottom-left slot
+(`ToastKind.Info`: pickups, the world edge, the demo border) drew above the screen until 2026-12-12.
+
 ## A Failed Encounter Re-Arms Itself, and Tries to Fix the Spawner
 
 `SpawnerEncounterBehaviour` gates on `_encounterInProgress` and clears it in `OnBattleEnded`. Since
