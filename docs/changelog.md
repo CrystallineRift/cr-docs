@@ -1,9 +1,18 @@
 # Changelog
 
+## 2026-12-13 — Opening playthrough bot runs green again (cr-api-unity `feature/playthrough-bot`)
+
+- **Why:** the bot that plays the opening (`cr_story_smoke_start --args full`) had gone stale and stopped at the wagon, so nothing played the demo cut end to end.
+- **Battle picks:** the bot picks the strongest move the server marked affordable and rests when none is (`BotAbilityPick`). It used to press the strongest move regardless and the server refused it.
+- **Roaming creatures:** with roaming on there is no ambush trigger and the authority refuses a start without a sighting (`RoamingRequiresSlot`). The bot walks into the nearest standing creature through `IScriptedPlayerMover` (`BotApproach`, `WalkIntoRoamer`). With roaming off it still waits for the zone trigger.
+- **Kit check:** after the wagon the backpack holds 3 heal potions (2 from creation, 1 from the "questing begins" achievement).
+- **Result:** a full run in the Editor ends `run ended: done` in about 4 minutes (new trainer, prologue, landing, wagon battle, capture lesson, farm, barn sleep). Runaway Cargo itself is still a seam, not played.
+- **Docs:** [Story Opening, Play-mode smoke](?page=unity/38-story-opening).
+
 ## 2026-12-12 — Demo hold and account tags (cr-api #112, cr-api-unity #203, cr-admin-web #53; merged 2026-12-13, game build v0.2.32, hold off)
 
 - **Why:** one build serves as the demo and the full game. A master switch holds accounts to the opening area and Act 1; the `full-game` tag lets one account through.
-- **Status:** built on the feature branches; not merged or deployed. The Play check is pending. Ships with the switch off.
+- **Status:** merged and deployed 2026-12-13 (cr-api main c9db175c, game build v0.2.32); the switch is off and no account is tagged. Checked in Play in the Editor with the access answer forced; not yet played against the live server with the hold on.
 - **cr-api:** `account_tag` table (`M23003`) with admin `GET/PUT/DELETE /api/v1/admin/accounts/{id}/tags[/{tag}]` (audited `GrantTag`/`RevokeTag`, union on merge); demo-hold columns on `app_config` (`M23004`) and `PUT /api/v1/admin/app-config/demo-hold`; `GameAccessService`; held quests left out of the available list and refused with 409 `demo-hold`; `GET /api/v1/account/access`; `demo_hold_enabled` in the version check.
 - **cr-api-unity:** remembered access answer and offline offer rule (ship-check constant), main menu hides offline entries, `RegionHoldGuard`, wagon stop filter, barn sleep plays the demo ending for a held player, quiet `demo-hold` refusals, `DemoText` strings.
 - **cr-admin-web:** Tags dialog and tag chips on System → Accounts; Demo hold card with a confirmation on System → Game Config.
