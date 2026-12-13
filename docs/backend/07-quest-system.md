@@ -199,6 +199,10 @@ resolve; see [Location Discoveries](?page=backend/24-location-discoveries).
 there is no separate `quest_kind` column. (A main act story line also counts as main story for the area switch; see below.) `quest_line` / `line_step` shipped with M17004; see
 [Studio concurrency and story lines](#studio-concurrency-and-story-lines).
 
+## Demo hold
+
+Built 2026-12-12, not merged. When the demo hold is on, a held account does not see or receive main-story quests outside the allowed quest lines, or side quests in a top-level region outside the allowed ones; accept answers 409 `demo-hold`. Admin complete is exempt. See [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags#what-the-server-withholds).
+
 ## Turning quests off (per quest and per area)
 
 > Status: merged 2026-11-21, server deployed, shipping in game build v0.2.24 (cr-api #105).

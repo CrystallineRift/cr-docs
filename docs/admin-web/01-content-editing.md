@@ -88,6 +88,14 @@ See `cr-admin-web/src/components/editors/README.md` for the field-by-field API (
 
 Admin-only page with the global **Roaming spawners** switch (flips every spawner between Ambush and Roaming). It is not a content resource: it reads and writes `app_config` through `/api/v1/admin/app-config`. Details in [Roaming Encounters](?page=unity/43-roaming-encounters).
 
+## Demo hold
+
+> Status: built 2026-12-12 on `feature/demo-hold`; not merged or deployed. Server side: [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags).
+
+**System -> Accounts: Tags.** Each row shows its tags as chips in a **Tags** column, and has a **Tags** button. The dialog "Tags for <account>" lists the live tags with who granted each, when and why, and a **Remove** button per tag. Below it: a tag box, a `full-game` shortcut (shown when the account lacks it), and a required **Reason** ("Recorded in the admin action log beside your account"). **Add tag** and **Remove** stay disabled until a reason is typed and the tag list has loaded. The tag is trimmed and lower-cased; a tag that is not 1 to 64 lower-case letters, digits, colons or hyphens shows an error and cannot be added.
+
+**System -> Game Config: Demo hold card.** Unlike the other settings on the page, this card saves only on its **Save** button. Fields: the **Demo hold** switch (its help line says how many accounts have `full-game`), **Allowed regions** and **Allowed quest lines** as comma-separated lists, and the **Return location** (a wagon stop key). Turning the switch on and pressing Save first refetches the count and asks "Turn on the demo hold?": "Every account without the full-game tag will be limited to the opening area. N accounts have full-game." with **Cancel** and **Turn on**. A 400 from the server (for example unknown region keys, which it names) shows under the fields; other failures show a toast. If another operator changes the settings while you have no unsaved edits, the form reloads their values.
+
 ## System -> Accounts: Trainers dialog (2026-10-24)
 
 Each row on System -> Accounts has a **Trainers** button beside Merge into... (disabled when the row has no account id). It opens a dialog "Trainers for <account>" listing that account's player characters from the admin dossier (name, short id, currency; NPC identities are not listed).

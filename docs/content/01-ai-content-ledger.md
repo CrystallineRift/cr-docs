@@ -849,6 +849,19 @@ Written by AI; not reviewed by a human yet. How it fits: [Player Reports (game c
 | My reports copy (`ui.report.mine.*`: label, View, "{count} new" tag, title, loading / empty / offline, Close, New reply, You wrote, team signature, No reply yet, "Choose a report to read it.", item meta and detail heading formats; `ui.report.status.*`; `ui.report.replied_notice`; the updated `ui.report.sent` toast) | System tab Feedback card, My reports view, HUD toast | `Assets/CR/UI/Logic/Text/PlayerReportText.cs` · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
 | Report reply email text (subject "Reply to your Crystalline Rift report {code}", heading, intro line, "read this in the game" and "replies are not read" lines) | Email to the reporter's verified address when the team replies | cr-api `Feedback/CR.Feedback.Service.REST/Email/EmailFeedbackReplyNotifier.cs` (`BuildMessage`) | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
 
+## Demo hold text (cr-api-unity `feature/demo-hold`, 2026-12-12)
+
+Written by AI; not reviewed by a human yet. How it fits: [Demo Hold (game client)](?page=unity/54-demo-hold).
+
+| Item (what was generated) | Where it's used | Where to update it | Created | Updated | Status |
+|---|---|---|---|---|---|
+| UI string `ui.demo.border`: "The road beyond opens in the full game." | Toast when the region guard turns a held player back at the border | `Assets/CR/Game/Story/Text/DemoText.cs` (`Border`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+| Bark `ui.demo.ending.philroe`: "Road's open all the way to Mirandale. She'll keep till you're ready." | Philroe's farewell, first beat of the demo ending after barn sleep | `Assets/CR/Game/Story/Text/DemoText.cs` (`PhilroeFarewell`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+| UI string `ui.demo.ending.title`: "Thanks for playing" | Demo ending card title | `Assets/CR/Game/Story/Text/DemoText.cs` (`EndingTitle`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+| UI string `ui.demo.ending.body`: "Mirandale opens with the full game. Your progress is saved." | Demo ending card body | `Assets/CR/Game/Story/Text/DemoText.cs` (`EndingBody`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+| UI string `ui.demo.ending.continue`: "Keep exploring" | Demo ending card button | `Assets/CR/Game/Story/Text/DemoText.cs` (`EndingContinue`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+| Error string `ui.error.demo-hold`: "That opens in the full game." | Player text for the server's `demo-hold` quest refusal | `Assets/CR/Core/Data/Logic/Text/ErrorText.cs` (`DemoHold`) · any localization CSV packs | 2026-12-12 | 2026-12-12 | AI draft (placeholder, replace before launch) |
+
 ## Earlier content — provenance audit pending
 
 Content created before this ledger existed. Some of it was drafted by AI in earlier sessions; each item needs its origin confirmed and then a row above (or removal from this list if human-made).

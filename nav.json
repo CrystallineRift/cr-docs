@@ -230,6 +230,11 @@
     "path": "backend/33-player-reports"
   },
   {
+    "section": "Backend",
+    "title": "Demo Hold and Account Tags",
+    "path": "backend/34-demo-hold-and-account-tags"
+  },
+  {
     "section": "Introduction",
     "title": "Changelog",
     "path": "changelog"
@@ -538,5 +543,10 @@
     "section": "Unity",
     "title": "Player Reports (game client)",
     "path": "unity/53-player-reports"
+  },
+  {
+    "section": "Unity",
+    "title": "Demo Hold (game client)",
+    "path": "unity/54-demo-hold"
   }
 ]

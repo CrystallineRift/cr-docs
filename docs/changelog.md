@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-12 — Demo hold and account tags (branches `feature/demo-hold` in cr-api, cr-api-unity, cr-admin-web)
+
+- **Why:** one build serves as the demo and the full game. A master switch holds accounts to the opening area and Act 1; the `full-game` tag lets one account through.
+- **Status:** built on the feature branches; not merged or deployed. The Play check is pending. Ships with the switch off.
+- **cr-api:** `account_tag` table (`M23003`) with admin `GET/PUT/DELETE /api/v1/admin/accounts/{id}/tags[/{tag}]` (audited `GrantTag`/`RevokeTag`, union on merge); demo-hold columns on `app_config` (`M23004`) and `PUT /api/v1/admin/app-config/demo-hold`; `GameAccessService`; held quests left out of the available list and refused with 409 `demo-hold`; `GET /api/v1/account/access`; `demo_hold_enabled` in the version check.
+- **cr-api-unity:** remembered access answer and offline offer rule (ship-check constant), main menu hides offline entries, `RegionHoldGuard`, wagon stop filter, barn sleep plays the demo ending for a held player, quiet `demo-hold` refusals, `DemoText` strings.
+- **cr-admin-web:** Tags dialog and tag chips on System → Accounts; Demo hold card with a confirmation on System → Game Config.
+- **Docs:** [Demo Hold and Account Tags](?page=backend/34-demo-hold-and-account-tags), [Demo Hold (game client)](?page=unity/54-demo-hold), [Content Editing, Demo hold](?page=admin-web/01-content-editing#demo-hold), six [AI Content Ledger](?page=content/01-ai-content-ledger) rows.
+
 ## 2026-12-12 — Player reports: replies to players (branches `feature/report-replies` in cr-api, cr-api-unity, cr-admin-web)
 
 - **Why:** the team can answer a report, and the player reads the answer in the game (and by email when the account has a proven address).

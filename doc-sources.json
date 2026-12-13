@@ -3249,6 +3249,59 @@
     },
     "description": "Studio Live Ops > Reports: list, status tabs, Awaiting read, detail, screenshot and log, internal notes and replies to the player (confirm, chips, email vs in-game only), delete, the Limits panel"
   },
+  "backend/34-demo-hold-and-account-tags": {
+    "docPath": "docs/backend/34-demo-hold-and-account-tags.md",
+    "repos": {
+      "cr-api": [
+        "Auth/CR.Auth.Data.Migration/M23003CreateAccountTagTable.cs",
+        "Auth/CR.Auth.Data*/**/*AccountTag*.cs",
+        "Auth/CR.Auth.Data/Model/AccountTags.cs",
+        "Auth/CR.Auth.Data/Implementation/BaseAccountMergeAuthRepository.cs",
+        "Game/CR.Game.Data.Migration/M23004AddDemoHoldToAppConfig.cs",
+        "Game/CR.Game.Model/Access/*.cs",
+        "Game/CR.Game.Model/Config/DemoHold*.cs",
+        "Game/CR.Game.Domain.Services/Implementation/Access/*.cs",
+        "Game/CR.Game.Service.BFF/Endpoints/AccountAccessEndpoints.cs",
+        "Game/CR.Game.Service.BFF/Endpoints/AppConfigAdminEndpoints.cs",
+        "Game/CR.Game.Service.BFF/Endpoints/SetDemoHoldRequest.cs",
+        "Game/CR.Game.Service.BFF/Endpoints/VersionCheckEndpoints.cs",
+        "Game/CR.Game.Service.BFF/Models/AccountAccessResponse.cs",
+        "Moderation/CR.Moderation.Service.REST/Endpoints/AdminAccountEndpoints.cs",
+        "Moderation/CR.Moderation.Model.REST/AccountTagResponse.cs",
+        "Quests/CR.Quests.Domain.Services/Implementation/DemoHoldQuestRule.cs",
+        "Quests/CR.Quests.Domain.Services/Exceptions/QuestDemoHoldException.cs"
+      ],
+      "cr-data": [],
+      "cr-admin-web": []
+    },
+    "description": "Demo hold server side: account tags (table, rules, admin routes, audit, merge union), hold settings and admin PUT, who is held, the quest hold and 409 demo-hold, the access read, version-check flag, what is not enforced on purpose, rollout, giving one account the full game"
+  },
+  "unity/54-demo-hold": {
+    "docPath": "docs/unity/54-demo-hold.md",
+    "repos": {
+      "cr-api": [],
+      "cr-data": [
+        "Assets/CR/Core/Access/*.cs",
+        "Assets/CR/Core/Data/Logic/Access/*.cs",
+        "Assets/CR/Core/DI/GameAccessBindingsExtensions.cs",
+        "Assets/CR/Core/Configuration/GameSettingsShipCheck.cs",
+        "Assets/CR/Game/OpenWorld/RegionHoldGuard.cs",
+        "Assets/CR/Game/OpenWorld/Logic/Hold/*.cs",
+        "Assets/CR/Game/OpenWorld/Logic/Travel/Wagon*.cs",
+        "Assets/CR/Game/Story/BarnSleepInteraction.cs",
+        "Assets/CR/Game/Story/*DemoEnding*.cs",
+        "Assets/CR/Game/Story/Text/DemoText.cs",
+        "Assets/CR/UI/Demo/**/*",
+        "Assets/CR/UI/Logic/MainMenuOfflineRule.cs",
+        "Assets/CR/Quests/Manager/QuestRefusal.cs"
+      ],
+      "cr-admin-web": [
+        "src/pages/system/TagDialog.tsx",
+        "src/pages/system/DemoHoldCard.tsx"
+      ]
+    },
+    "description": "Demo hold game client: access read and remembered answer, offline offer rule and ship check, main menu, region guard, wagon filter, barn sleep and the demo ending, quiet refusals, tests, deferred pieces"
+  },
   "unity/52-hidden-quests-and-claim-reveal": {
     "docPath": "docs/unity/52-hidden-quests-and-claim-reveal.md",
     "repos": {
