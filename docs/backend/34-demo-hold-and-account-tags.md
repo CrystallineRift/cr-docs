@@ -1,6 +1,6 @@
 # Demo Hold and Account Tags
 
-> Status: built 2026-12-12 on `feature/demo-hold` in cr-api, cr-api-unity and cr-admin-web; not merged or deployed yet. The Play check is pending. Design: `CR/docs/specs/2026-12-12-demo-hold-design.md`. Game client: [Demo Hold (game client)](?page=unity/54-demo-hold). Studio: [Content Editing, Demo hold](?page=admin-web/01-content-editing#demo-hold).
+> Status: built 2026-12-12 on `feature/demo-hold` (cr-api #112, cr-api-unity #203, cr-admin-web #53); not merged or deployed. The game side was checked in Play in the Editor with the access answer forced; the server routes are covered by HTTP integration tests, not yet by a Play session against a live server. Design: `CR/docs/specs/2026-12-12-demo-hold-design.md`. Game client: [Demo Hold (game client)](?page=unity/54-demo-hold). Studio: [Content Editing, Demo hold](?page=admin-web/01-content-editing#demo-hold).
 
 The demo hold lets one build serve as both the demo and the full game. When the hold is on, an account without full access plays the opening area and Act 1 only. Two things move players to the full game: the master switch (everyone) and the `full-game` account tag (one account). The server holds back exactly one thing, the main story past Act 1. The game client shows the edge (border guard, wagon menu, demo ending); see the client page.
 
@@ -34,13 +34,13 @@ All under `/api/v1/admin/accounts` (admin policy, in `AdminAccountEndpoints`).
 |---|---|---|
 | `GET /{accountId}/tags` | none | 200, list of `{ tag, grantedBy, reason, grantedAtUtc }`, sorted by tag |
 | `PUT /{accountId}/tags/{tag}` | `{ "reason": "..." }` | 204. 400 for a bad tag (`UnknownTag`) or blank reason; 404 when the account does not exist. Re-granting a live tag is still 204. |
-| `DELETE /{accountId}/tags/{tag}` | `{ "reason": "..." }` | 204, also when the tag was not live. 400 for a bad tag or blank reason. |
+| `DELETE /{accountId}/tags/{tag}` | `{ "reason": "..." }` | 204, also when the tag was not live. 400 for a bad tag or blank reason; 404 when the account does not exist. |
 
-The account list (`GET /api/v1/admin/accounts`) now fills `tags` on each row with one tag read for the page.
+The account list (`GET /api/v1/admin/accounts`) now fills `tags` on each row with one repository call for the page (one query per account over a single connection).
 
 ### Audit
 
-Every grant and revoke writes an admin action row: kind `GrantTag` (29) or `RevokeTag` (30), the target account, the trimmed reason and metadata `{ "tag": "<tag>" }`. A revoke of a tag that was not live is still audited.
+Every grant and revoke writes an admin action row: kind `GrantTag` (29) or `RevokeTag` (30), the target account, the trimmed reason and metadata `{ "tag": "<tag>" }`. A revoke of a tag that was not live writes no row: only a real revoke is audited.
 
 ### Account merge
 
@@ -72,22 +72,24 @@ Validation, in order (each failure is a 400 problem with the sentence shown):
 1. A body is required.
 2. No region, quest line or return location longer than 64 characters.
 3. When `enabled` is true: at least one region, at least one quest line, and a non-blank return location.
-4. Every region key must exist (`IWorldLocationDiscoveryService.AreaKeyExistsAsync`, which includes the legacy area keys). Unknown keys are named.
+4. Every quest line must be a main-story line (`QuestMainStoryExtensions.IsMainStoryLine`: `line-act-<n>`, optionally with a `-` spoke suffix). Others are named: "Not main-story quest lines (expected line-act-<n>): ...". A typo here would otherwise hold the whole main story.
+5. Every region key must exist (`IWorldLocationDiscoveryService.AreaKeyExistsAsync`, which includes the legacy area keys). Unknown keys are named.
 
-Quest lines and the return location are not checked against content. The server does not check that the return stop lies in an allowed region.
+Quest lines are checked for their shape only, not against the quests that exist. The return location is not checked against content. The server does not check that the return stop lies in an allowed region.
 
 The response, and `GET /api/v1/admin/app-config`, now carry `demoHoldEnabled`, `demoAllowedRegions`, `demoAllowedQuestLines`, `demoReturnLocation` and `fullGameAccounts` (how many accounts hold `full-game` live).
 
 ## Who is held
 
-`GameAccessService` (`Game/CR.Game.Domain.Services/Implementation/Access/`) answers per account, reading settings, tags and roles on every call (nothing is baked into the token). In order:
+`GameAccessService` (`Game/CR.Game.Domain.Services/Implementation/Access/`) answers per account on every call (nothing is baked into the token). In order:
 
-1. Accountless (`Guid.Empty`, for example a service-key token): full.
-2. Hold off, or the account has `full-game`: full.
-3. The account has the `admin` or `content_editor` role: full.
-4. Otherwise: demo, with the allowed regions, the derived top-level regions, the allowed quest lines and the return location.
+1. Hold off: full, with no tag or role read. With the switch off the hold costs one settings read per quest operation and nothing else.
+2. Accountless (`Guid.Empty`, for example a service-key token): full.
+3. The account has `full-game`: full.
+4. The account has the `admin` or `content_editor` role: full.
+5. Otherwise: demo, with the allowed regions, the derived top-level regions, the allowed quest lines and the return location.
 
-The result always includes the account's live tags.
+While the hold is on the result carries the account's live tags. With it off the service reads none; the access endpoint reads them itself so its answer still lists them.
 
 ## What the server withholds
 
@@ -103,7 +105,7 @@ Where it applies in `QuestDomainService`:
 | Intent | Result when held |
 |---|---|
 | Available quests | Held quests are left out of the list, so the auto-granter never sees them |
-| Player accept (by id or content key) and server grants that are not an admin action | `QuestDemoHoldException`; REST answers 409 `{ "code": "demo-hold", "error": "demo_hold", "message": ... }` |
+| Player accept (by id or content key) and server grants that are not an admin action | `QuestDemoHoldException`; REST answers 409 `{ "code": "demo-hold", "error": "demo_hold", "message": ... }`. Only where an instance would be created or restarted: accepting a quest the account already holds (live or completed) stays the usual no-op, so a quest taken before the hold was turned on is not refused. |
 | Location discovery quest grant | Treated as nothing granted; the location claim is released so a later entry retries after the hold lifts |
 | Admin complete | Exempt: the operator decided |
 
