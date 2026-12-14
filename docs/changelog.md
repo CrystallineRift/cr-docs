@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14 — Playthrough bot for the whole game (cr-api-unity `feature/playthrough-bot`, PR #204, not merged)
+
+- **What:** a bot that follows the quest data instead of a script: it reads the open objective from the authority, finds the target by content key, goes there, does the player's action and reads the result back. `cr_story_smoke_start --args bot` (main story) or `bot:all` (side quests too), after `cr_bot_index_build`. Editor only, offline only, intents only.
+- **Report:** every quest is completed, completed with a bypass, stuck (with the reason) or not reached, in `Temp/i2/playthrough_bot.json`.
+- **First run:** Act 1 plays through; the main story stops at Act 2's first objective. Offline play is missing world locations (102 VisitLocation targets, 21 on the main story) and most quest trainers: both floor seeds were last exported on 2026-10-09, before the world fill. Not fixed here: it needs a catalog push and a seed export.
+- **Docs:** [Playthrough Bot](?page=unity/55-playthrough-bot).
+
 ## 2026-12-13 — Opening playthrough bot runs green again (cr-api-unity `feature/playthrough-bot`)
 
 - **Why:** the bot that plays the opening (`cr_story_smoke_start --args full`) had gone stale and stopped at the wagon, so nothing played the demo cut end to end.
