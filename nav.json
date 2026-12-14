@@ -548,5 +548,10 @@
     "section": "Unity",
     "title": "Demo Hold (game client)",
     "path": "unity/54-demo-hold"
+  },
+  {
+    "section": "Unity",
+    "title": "Playthrough Bot",
+    "path": "unity/55-playthrough-bot"
   }
 ]

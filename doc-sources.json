@@ -3276,6 +3276,21 @@
     },
     "description": "Demo hold server side: account tags (table, rules, admin routes, audit, merge union), hold settings and admin PUT, who is held, the quest hold and 409 demo-hold, the access read, version-check flag, what is not enforced on purpose, rollout, giving one account the full game"
   },
+  "unity/55-playthrough-bot": {
+    "docPath": "docs/unity/55-playthrough-bot.md",
+    "repos": {
+      "cr-api": [],
+      "cr-data": [
+        "Assets/CR/Game/Story/Logic/Bot/*.cs",
+        "Assets/CR/Game/Story/Smoke/StorySmokeRunner.Bot*.cs",
+        "Assets/CR/Game/Story/Smoke/Bot*.cs",
+        "Assets/CR/Game/Story/Editor/Bot/*.cs",
+        "Assets/CR/Game/Battle/Logic/BotAbilityPick.cs",
+        "Assets/CR/Game/World/Logic/BotApproach.cs"
+      ]
+    },
+    "description": "Quest-following playthrough bot: modes, target index build, planner, executors per objective type, travel, upkeep, world gates, report files, up-front content checks, first findings, limits"
+  },
   "unity/54-demo-hold": {
     "docPath": "docs/unity/54-demo-hold.md",
     "repos": {
