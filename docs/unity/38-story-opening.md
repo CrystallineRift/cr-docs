@@ -389,6 +389,13 @@ region, reveal; the healed dialog waits for it. The target is `IWhiteoutSafePoin
 
 ## Play-mode smoke
 
+`full` is the opening playthrough bot: it creates a new offline trainer and plays to the barn sleep, about 4 minutes in the Editor
+(last green run 2026-12-13). In battle it picks the strongest move the server marked affordable and rests when none is
+(`BotAbilityPick`). A battle starts the way the zone works: with roaming off it waits for the ambush trigger; with roaming on it
+walks into the nearest standing creature through `IScriptedPlayerMover` (`BotApproach`), because the authority refuses a start
+without a sighting. Runaway Cargo is not played: the barn step uses the "runaway done" seam. The report is `Temp/i2/story_smoke.txt`;
+the last line is `run ended: done` or `run ended: failed`.
+
 `cr_story_smoke_start --args full|skip|runaway|hold|title|switch|portal` (play mode, `world_mode` = `open` through
 GameSettings or the Studio override; Editor and development builds only — `#if UNITY_EDITOR || DEVELOPMENT_BUILD`)
 runs `StorySmokeRunner`. `portal` (`PortalPlacesScenario`) walks the prologue naturally into the portal, checks the
