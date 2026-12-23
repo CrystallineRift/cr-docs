@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-23 — Errors on the first world load after the portal (R-WRN1W7; cr-api-unity PR #206)
+
+- **Trainer progress, online:** while online, the progress reader no longer falls back to the offline `TrainerProgressionService`.
+  - When a caller finds no memo (it joined a fetch an invalidate made stale, or its own fetch failed), the reader asks the server again. A second failure reads as no progress.
+  - Before the fix, the offline service ran online and tried to repair `trainer_level`, which the stat router refused. Its stat read also ran on a worker thread, where Best HTTP failed with a disposed response stream.
+- **Footsteps:** the Malbers `StepsManager` no longer throws when the portal unloads the ground a footstep track is parented to. The fix is a vendor edit marked `MWC`; vendor code is not tracked in git.
+- **Still open:** `TerrainCollider: MeshCollider is not supported on terrain` is logged 30 times per world-cell load. Its cause is not known yet.
+
 ## 2026-12-14 — Playthrough bot for the whole game (cr-api-unity PR #204, merged 2026-12-23, tag v0.2.33)
 
 - **What:** a bot that follows the quest data instead of a script: it reads the open objective from the authority, finds the target by content key, goes there, does the player's action and reads the result back. `cr_story_smoke_start --args bot` (main story) or `bot:all` (side quests too), after `cr_bot_index_build`. Editor only, offline only, intents only.
