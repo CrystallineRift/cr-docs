@@ -1,6 +1,6 @@
 # Changelog
 
-## 2026-12-14 — Playthrough bot for the whole game (cr-api-unity `feature/playthrough-bot`, PR #204, not merged)
+## 2026-12-14 — Playthrough bot for the whole game (cr-api-unity PR #204, merged 2026-12-23, tag v0.2.33)
 
 - **What:** a bot that follows the quest data instead of a script: it reads the open objective from the authority, finds the target by content key, goes there, does the player's action and reads the result back. `cr_story_smoke_start --args bot` (main story) or `bot:all` (side quests too), after `cr_bot_index_build`. Editor only, offline only, intents only.
 - **Report:** every quest is completed, completed with a bypass, stuck (with the reason) or not reached, in `Temp/i2/playthrough_bot.json`.
