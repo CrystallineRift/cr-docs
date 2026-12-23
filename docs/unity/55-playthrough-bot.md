@@ -1,6 +1,6 @@
 # Playthrough Bot
 
-> Status: built 2026-12-13/14 on cr-api-unity `feature/playthrough-bot` (PR #204), not merged. Editor only, offline play only. Dev tool: `#if UNITY_EDITOR || DEVELOPMENT_BUILD`, never in a release player. Design and plan: `CR/docs/specs/2026-12-13-playthrough-bot-design.md`, `…-plan.md`.
+> Status: built 2026-12-13/14 on cr-api-unity `feature/playthrough-bot`; merged to main 2026-12-23 (PR #204), shipped in tag v0.2.33. Editor only, offline play only. Dev tool: `#if UNITY_EDITOR || DEVELOPMENT_BUILD`, never in a release player. Design and plan: `CR/docs/specs/2026-12-13-playthrough-bot-design.md`, `…-plan.md`.
 
 A bot that plays the game the way a player does and says which quests it could not finish and why. It needs no script per quest: it reads the quest data the authority holds, finds each objective's target in the world, goes there and does the player's action. The opening (new trainer to the farm) is still the scripted smoke described in [Story Opening](?page=unity/38-story-opening); the bot takes over once Runaway Cargo is accepted.
 
