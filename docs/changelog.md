@@ -1,5 +1,15 @@
 # Changelog
 
+
+## 2026-12-23 — Offline Act 2 data: locations and NPC registry from Production (cr-api #113, cr-api-unity #207)
+
+- **Production:** the World Location catalog was pushed (157 locations, replacing the server's list), with the owner's explicit OK.
+- **Offline seeds:** both were re-exported from Production. M15040 now holds 157 locations. The NPC registry moves to M16102, with 446 NPCs; every NPC a quest names is present.
+- **Floor:** rebaked with `cr_bake_floor_from_server` (schema 23004).
+- **Bot rerun:** 23 quests completed (the last run had 7). The Lockdown now passes.
+  - The next main-line stop is The First Duel: all 65 corridor trainer NPCs have their teams under `trainer-…-team`, while the authority looks for `<npc key>-team`, so they refuse to battle (`OpponentTeamEmpty`).
+  - Details: `unity/55-playthrough-bot`, "Second run".
+
 ## 2026-12-14 — Playthrough bot for the whole game (cr-api-unity PR #204, merged 2026-12-23, tag v0.2.33)
 
 - **What:** a bot that follows the quest data instead of a script: it reads the open objective from the authority, finds the target by content key, goes there, does the player's action and reads the result back. `cr_story_smoke_start --args bot` (main story) or `bot:all` (side quests too), after `cr_bot_index_build`. Editor only, offline only, intents only.
