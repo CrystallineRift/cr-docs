@@ -65,6 +65,20 @@ A run ends `failed` when any main-line quest is `Stuck` or `CompletedWithBypass`
 
 Online play was not run. Whether the production server holds the missing rows was not checked.
 
+**Fixed 2026-12-23:** the catalog was pushed to Production (157 locations), and both seeds were re-exported from it: M15040, and the NPC registry as M16102 with 446 NPCs. The floor was then rebaked with `cr_bake_floor_from_server` (cr-api PR #113, cr-api-unity PR #207).
+
+## Second run (2026-12-23, `bot:all`, after the seed fix, 84 minutes)
+
+23 completed, 1 completed with a bypass (The Gate That Goes Under), 31 stuck, 141 not reached. The Lockdown now completes, so the Act 2 location block is gone. The run is `failed`: the main story stops at The First Duel (`quest-shard-for-hellcat`).
+
+| Finding | What the bot saw | Size | Fix |
+|---|---|---|---|
+| Trainer teams keyed by the wrong NPC | The authority refuses the duel with `OpponentTeamEmpty`. It builds a team only from `<npc key>-team` (`BattleEncounterDomainService`). The world NPC is `npc-izzandra-mirandale`, but its team was pushed as `trainer-izzandra-lesson-team`. The corridor pairs each NPC with a trainer key that nothing reads at runtime. | All 65 corridor trainer NPCs. 10 stuck quests, including the main story (Izzandra) and side quests: Boundary Feud, Dobbin's Challenge, Goat Path Dues, Eleven Silver, Diver Ivo, The Wreck Fire, Tor Rustlers, Signal Lamps, Dry Cache, Mauricio's Deed, Sealer's Shift, Tahrok Gate Picket. Online too: R-WRN1W7 shows `npc-hester-gale has 0 creatures`. | Needs a decision. Either push each trainer's team under its NPC key, or have the authority resolve the NPC's trainer key. |
+| Talk objectives that did not count | Report to Helena, the beadle and Mauricio come after a duel that never happened, so they follow from the row above. The Bait Thief ("Show Grit the thief") and Candles Left on the Plateau ("Hear Ulla out") are separate. | 5 quests | Look at the last two. |
+| Readable not placed | The Guest Book: `readable-29-guest-book` and `-margin` are in no scene. | 1 quest | Place the readables. |
+| Sealer's Shift | Pressing Interact on Joss Tarrow opened no conversation. | 1 quest | Not investigated. |
+| Bot limits, not game defects | 12 side quests well above the team (levels 11–35 against 5–6). Three capture or defeat objectives (Henhouse Snakelet, Pest Bounty, Sour Well) fought another species, because the wanted one was not standing; the species are still in the pools. | 15 | Bot: wait for or seek the wanted species; play side quests by region. |
+
 ## Limits
 
 - Offline, Editor only. Not run in a development build or on the Steam Deck.
